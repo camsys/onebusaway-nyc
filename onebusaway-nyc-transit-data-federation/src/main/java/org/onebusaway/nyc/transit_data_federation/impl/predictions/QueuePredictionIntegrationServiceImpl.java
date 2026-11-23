@@ -70,6 +70,13 @@ public class QueuePredictionIntegrationServiceImpl extends
 	@Autowired
 	private ConfigurationService _configurationService;
 
+	private PredictionCancelledTripsSource _cancelledTripsSource;
+
+	@Autowired(required = false)
+	public void setCancelledTripsSource(PredictionCancelledTripsSource source) {
+		_cancelledTripsSource = source;
+	}
+
 
 	private Cache<String, Map<String, TimepointPredictionRecord>> _predictionsByStopIdCache = null;
 	private Cache<String, Collection<TimepointPredictionRecord>> _predictionsCache = null;
@@ -147,6 +154,14 @@ public class QueuePredictionIntegrationServiceImpl extends
 		if (enableCheckPredictionAge() &&
 				isPredictionRecordPastAgeLimit(message)) {
 			// Drop old messages
+			return;
+		}
+
+		// a FULL_DATASET message is the engine's cancelled-trip set, not predictions
+		if (PredictionCancelledTripsSource.isCancellationMessage(message)) {
+			if (_cancelledTripsSource != null) {
+				_cancelledTripsSource.update(message, System.currentTimeMillis());
+			}
 			return;
 		}
 

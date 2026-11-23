@@ -78,6 +78,9 @@
     <bean id="cancelledTripService" class="org.onebusaway.nyc.transit_data_federation.impl.queue.CancelledTripHttpListenerTask">
     </bean>
 
+    <!-- Cancelled trips read from the predictions queue's FULL_DATASET messages; does nothing while tds.enableCapi is true -->
+    <bean id="cancelledTripsFromPredictions" class="org.onebusaway.nyc.transit_data_federation.impl.predictions.PredictionCancelledTripsSource" />
+
 
     <!-- define which TDM to use -->
     <bean id="transitDataManagerApiLibrary" class="org.onebusaway.nyc.util.impl.tdm.TransitDataManagerApiLibrary" >
