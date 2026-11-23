@@ -187,8 +187,13 @@ public class QueuePredictionIntegrationServiceImpl extends
 				TimepointPredictionRecord tpr = new TimepointPredictionRecord();
 				// this validates the Agency_StopID convention
 				tpr.setTimepointId(AgencyAndIdLibrary.convertFromString(stu.getStopId()));
-				tpr.setTimepointPredictedArrivalTime(stu.getArrival().getTime());
-				tpr.setTimepointPredictedDepartureTime(stu.getDeparture().getTime());
+				if (stu.getScheduleRelationship() == StopTimeUpdate.ScheduleRelationship.SKIPPED) {
+					// leave the record's times at -1 ("unknown"): the unset protobuf fields would read as 0, a 1970 time
+					tpr.setScheduleRealtionship(TimepointPredictionRecord.ScheduleRelationship.SKIPPED.getValue());
+				} else {
+					tpr.setTimepointPredictedArrivalTime(stu.getArrival().getTime());
+					tpr.setTimepointPredictedDepartureTime(stu.getDeparture().getTime());
+				}
 				tpr.setStopSequence(stu.getStopSequence()); // gtfs stop sequence
 				Long scheduledTime = stopTimeMap.get(stu.getStopId());
 
