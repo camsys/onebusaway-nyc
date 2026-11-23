@@ -20,9 +20,9 @@ import com.google.transit.realtime.GtfsRealtime.*;
 import org.junit.Before;
 import org.junit.Test;
 import org.onebusaway.gtfs.model.AgencyAndId;
+import org.onebusaway.nyc.gtfsrt.impl.TripUpdateFeedBuilderImpl;
 import org.onebusaway.nyc.gtfsrt.impl.TripUpdateServiceImpl;
 import org.onebusaway.nyc.gtfsrt.service.TripUpdateFeedBuilder;
-import org.onebusaway.nyc.gtfsrt.util.GtfsRealtimeLibrary;
 import org.onebusaway.nyc.presentation.service.realtime.PresentationService;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
 import org.onebusaway.realtime.api.TimepointPredictionRecord;
@@ -70,10 +70,8 @@ public class TripUpdateServiceImplTest {
       }
 
       @Override
-      public TripUpdate.Builder makeCanceledTrip(TripBean trip) {
-        TripStatusBean bean = new TripStatusBean();
-        bean.setServiceDate(System.currentTimeMillis());
-        return GtfsRealtimeLibrary.makeCanceledTrip(trip, bean, null);
+      public TripUpdate.Builder makeCanceledTrip(TripBean trip, CancelledTripBean cancelled) {
+        return new TripUpdateFeedBuilderImpl().makeCanceledTrip(trip, cancelled);
       }
     };
 
@@ -159,6 +157,7 @@ public class TripUpdateServiceImplTest {
     List <CancelledTripBean> canceledList = new ArrayList<>();
     CancelledTripBean cancelledTripBean = new CancelledTripBean();
     cancelledTripBean.setTrip("1_trip1");
+    cancelledTripBean.setServiceDate("2022-01-21");
     canceledList.add(cancelledTripBean);
     ListBean<CancelledTripBean> beans = new ListBean(canceledList, false);
 
@@ -171,7 +170,10 @@ public class TripUpdateServiceImplTest {
     List<FeedEntity.Builder> entities = service.getEntities(0);
     assertTrue(entities.size() == 1);
     assertEquals("trip1", entities.get(0).getId());  // note that agency doesn't come back
-    assertEquals(TripDescriptor.ScheduleRelationship.CANCELED, entities.get(0).getTripUpdate().getTrip().getScheduleRelationship());
+    TripUpdate tu = entities.get(0).getTripUpdate();
+    assertEquals(TripDescriptor.ScheduleRelationship.CANCELED, tu.getTrip().getScheduleRelationship());
+    assertEquals("the trip's own service date, not today's", "20220121", tu.getTrip().getStartDate());
+    assertTrue("timestamp in seconds", tu.getTimestamp() > 1_600_000_000L && tu.getTimestamp() < 10_000_000_000L);
   }
 
   private BlockTripBean blockTrip(String tripId) {
