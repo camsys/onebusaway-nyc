@@ -28,6 +28,10 @@
         <jaxb-impl.version>2.3.3</jaxb-impl.version>
         <jaxb-api.version>2.3.1</jaxb-api.version>
         <javax.annotation.version>1.3.1</javax.annotation.version>
+        <!-- JeroMQ 0.3.4 had two bugs that stopped queues: broker main thread spinning in zmq_poll, and a 32-bit
+             Signaler counter that wraps after ~2^31 signals (old HTTP proxy). 0.6.0 fixes both. One version for every
+             module so publishers, brokers and subscribers move together (OBANYC-4330). -->
+        <jeromq.version>0.6.0</jeromq.version>
         <jersey-version>2.31</jersey-version>
         <jetty.version>6.1.26</jetty.version>
         <jts-core.version>1.16.1</jts-core.version>
@@ -405,6 +409,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.zeromq</groupId>
+                <artifactId>jeromq</artifactId>
+                <version>${jeromq.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.onebusaway</groupId>
                 <artifactId>onebusaway-collections</artifactId>
