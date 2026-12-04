@@ -573,6 +573,13 @@
                 <artifactId>struts2-sitemesh-plugin</artifactId>
                 <version>${struts.version}</version>
             </dependency>
+            <!-- Struts 6 brings SiteMesh 2.5.0, which drops page content before a nested <html>
+                 (our /m/ jspx fragments), losing the mobile search bar. Keep 2.4.2 until the fragments move to jsp:root. -->
+            <dependency>
+                <groupId>opensymphony</groupId>
+                <artifactId>sitemesh</artifactId>
+                <version>2.4.2</version>
+            </dependency>
             <dependency>
                 <groupId>org.apache.struts</groupId>
                 <artifactId>struts2-json-plugin</artifactId>
