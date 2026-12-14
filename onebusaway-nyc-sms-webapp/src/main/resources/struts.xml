@@ -30,7 +30,9 @@
     <package name="onebusaway-nyc-sms-webapp-default" extends="struts-default">
         <interceptors>
             <interceptor name="mc-session" class="org.onebusaway.nyc.sms.impl.MobileCommonsSessionInterceptor" />
+            <interceptor name="sms-exception" class="org.onebusaway.nyc.sms.impl.SmsExceptionInterceptor" />
             <interceptor-stack name="onebusaway-nyc-sms-webapp-stack">
+                <interceptor-ref name="sms-exception" />
                 <interceptor-ref name="defaultStack" >
                     <param name="params.excludeParams">(.*\.|^|.*|\[('|"))(c|C)lass(\.|('|")]|\[).*,^dojo\..*,^struts\..*,^session\..*,^request\..*,^application\..*,^servlet(Request|Response)\..*,^parameters\..*,^action:.*,^method:.*</param>
                 </interceptor-ref>
@@ -42,10 +44,12 @@
 
 	    <global-results>
         	<result name="ServiceException">/WEB-INF/content/exception.jspx</result>
+        	<result name="GenericError">/WEB-INF/content/exception.jspx</result>
     	</global-results>
-    
+
 	    <global-exception-mappings>
     	    <exception-mapping exception="org.onebusaway.exceptions.ServiceException" result="ServiceException" />
+    	    <exception-mapping exception="java.lang.Exception" result="GenericError" />
 	    </global-exception-mappings>
     </package>
 </struts>
