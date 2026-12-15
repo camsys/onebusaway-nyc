@@ -15,7 +15,6 @@
  */
 package org.onebusaway.nyc.webapp.actions.m.wiki;
 
-import java.text.DateFormat;
 import java.util.Date;
 
 import javax.servlet.http.HttpServletRequest;
@@ -27,6 +26,8 @@ import org.onebusaway.nyc.webapp.actions.wiki.model.NycWikiPageWrapper;
 import org.onebusaway.wiki.api.WikiDocumentService;
 import org.onebusaway.wiki.api.WikiRenderingService;
 import org.springframework.beans.factory.annotation.Autowired;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
 
 public class IndexAction extends OneBusAwayNYCActionSupport implements
 		ServletRequestAware {
@@ -138,8 +139,7 @@ public class IndexAction extends OneBusAwayNYCActionSupport implements
 		if (lastModifiedTimestamp == null)
 			return "Unknown";
 
-		return DateFormat.getDateInstance().format(lastModifiedTimestamp)
-				+ " at "
-				+ DateFormat.getTimeInstance().format(lastModifiedTimestamp);
+		// Explicit patterns: Java 21 locale data puts a narrow no-break space before AM/PM (OBANYC-4251).
+		return new SimpleDateFormat("MMM d, yyyy 'at' h:mm:ss a", Locale.US).format(lastModifiedTimestamp);
 	}
 }

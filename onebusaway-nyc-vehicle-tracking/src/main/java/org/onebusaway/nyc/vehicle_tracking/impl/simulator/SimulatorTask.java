@@ -15,7 +15,6 @@
  */
 package org.onebusaway.nyc.vehicle_tracking.impl.simulator;
 
-import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -44,6 +43,8 @@ import com.google.common.collect.Multiset;
 import com.google.common.collect.Ordering;
 import com.google.common.collect.TreeMultiset;
 import org.springframework.beans.factory.annotation.Autowired;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
 
 public class SimulatorTask implements Runnable, EntityHandler {
 
@@ -51,7 +52,6 @@ public class SimulatorTask implements Runnable, EntityHandler {
 
   private static Logger _log = LoggerFactory.getLogger(SimulatorTask.class);
 
-  private static DateFormat _format = DateFormat.getTimeInstance(DateFormat.SHORT);
 
   private final List<NycTestInferredLocationRecord> _records = new ArrayList<NycTestInferredLocationRecord>();
 
@@ -398,7 +398,7 @@ public class SimulatorTask implements Runnable, EntityHandler {
         return;
 
       _log.info("sending record: index=" + nextRecordIndex + " "
-          + _format.format(record.getTimestampAsDate()));
+          + new SimpleDateFormat("h:mm a", Locale.US).format(record.getTimestampAsDate()));
 
       if (_bypassInference) {
         _vehicleLocationInferenceService.handleBypassUpdateForNycTestInferredLocationRecord(record);

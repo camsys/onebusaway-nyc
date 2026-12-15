@@ -51,6 +51,8 @@ import uk.org.siri.siri.MonitoredStopVisitStructure;
 import uk.org.siri.siri.MonitoredVehicleJourneyStructure;
 import uk.org.siri.siri.NaturalLanguageStringStructure;
 import uk.org.siri.siri.VehicleActivityStructure;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
 
 public class SearchResultFactoryImpl extends AbstractSearchResultFactoryImpl implements SearchResultFactory {
 
@@ -726,7 +728,8 @@ public class SearchResultFactoryImpl extends AbstractSearchResultFactoryImpl imp
   }
   
   private String getFormattedOriginAimedDepartureTime(Date originAimedDepartureTime){
-	  DateFormat formatter = DateFormat.getTimeInstance(DateFormat.SHORT);
+	  // Explicit pattern: Java 21 locale data puts a narrow no-break space before AM/PM (OBANYC-4251).
+	  DateFormat formatter = new SimpleDateFormat("h:mm a", Locale.US);
 	  return formatter.format(originAimedDepartureTime);
   }
 

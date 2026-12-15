@@ -153,19 +153,23 @@ public class DepotAssignsQueryJob extends QuartzJobBean {
         }
     }
 
+    // Counts line breaks (\n, \r or \r\n). LineNumberReader did the same until Java 19, which
+    // also counts a last line that has no line break, so the count changed by one (OBANYC-4251).
     public int getNumberOfLinesForFile(File file) throws IOException {
-        LineNumberReader lnr = null;
-        try {
-            lnr = new LineNumberReader(new FileReader(file));
-            lnr.skip(Long.MAX_VALUE);
-            return lnr.getLineNumber();
+        try (Reader reader = new BufferedReader(new FileReader(file))) {
+            int lines = 0;
+            int previous = -1;
+            int c;
+            while ((c = reader.read()) != -1) {
+                if (c == '\r' || (c == '\n' && previous != '\r')) {
+                    lines++;
+                }
+                previous = c;
+            }
+            return lines;
         } catch (Exception e) {
             _log.error("Unable to read file {}", file.getAbsolutePath());
             return 0;
-        } finally {
-            if (lnr != null) {
-                lnr.close();
-            }
         }
     }
 

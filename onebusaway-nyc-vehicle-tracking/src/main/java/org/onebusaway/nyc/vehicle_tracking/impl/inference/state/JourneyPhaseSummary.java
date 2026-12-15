@@ -22,10 +22,11 @@ import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.Date;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
 
 public class JourneyPhaseSummary {
 
-  private static DateFormat _timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT);
 
   private static NumberFormat _ratioForamt = new DecimalFormat("0.00");
 
@@ -84,8 +85,10 @@ public class JourneyPhaseSummary {
 
   @Override
   public String toString() {
-    return _timeFormat.format(new Date(timeFrom)) + "-"
-        + _timeFormat.format(new Date(timeTo)) + " " + phase + " "
+    // Explicit pattern: Java 21 locale data puts a narrow no-break space before AM/PM (OBANYC-4251).
+    DateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.US);
+    return timeFormat.format(new Date(timeFrom)) + "-"
+        + timeFormat.format(new Date(timeTo)) + " " + phase + " "
         + blockInstance + " " + _ratioForamt.format(blockCompletionRatioFrom)
         + "-" + _ratioForamt.format(blockCompletionRatioTo);
   }
