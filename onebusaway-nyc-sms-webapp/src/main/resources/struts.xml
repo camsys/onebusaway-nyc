@@ -49,7 +49,6 @@
 
 	    <global-exception-mappings>
     	    <exception-mapping exception="org.onebusaway.exceptions.ServiceException" result="ServiceException" />
-    	    <exception-mapping exception="java.lang.Exception" result="GenericError" />
 	    </global-exception-mappings>
     </package>
 </struts>
