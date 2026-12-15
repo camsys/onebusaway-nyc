@@ -9,11 +9,11 @@ set -euo pipefail
 #            Tomcat download + workspace dirs, context.xml datasource block, maven build.
 #
 # Stays manual (IntelliJ UI only — see checklist printed at the end):
-#   IDE license activation, suggested plugins, Corretto 11 SDK, maven profile
+#   IDE license activation, suggested plugins, Corretto 21 SDK, maven profile
 #   checkboxes, Tomcat run configuration + deployment artifacts, TDM VPC access.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TOMCAT_VERSION="8.5.91"
+TOMCAT_VERSION="9.0.124"   # same Tomcat 9 line as the Java 21 Docker images
 TOMCAT_DIR="$REPO_ROOT/src/iworkspace-servers/bustime/app"
 TOMCAT_HOME="$TOMCAT_DIR/apache-tomcat-${TOMCAT_VERSION}"
 DB_NAME="bustime"
@@ -139,7 +139,7 @@ fi
 log "Checking prerequisites"
 command -v brew >/dev/null || { echo "Homebrew not found. Install from https://brew.sh first."; exit 1; }
 command -v mvn  >/dev/null || { echo "Maven not found. Install it (brew install maven) first."; exit 1; }
-command -v java >/dev/null || warn "No 'java' on PATH — make sure Corretto 11 is set as your project SDK in IntelliJ."
+command -v java >/dev/null || warn "No 'java' on PATH — make sure Corretto 21 is set as your project SDK in IntelliJ."
 
 # 2. MySQL -----------------------------------------------------------------------
 if ! $SKIP_MYSQL; then
@@ -210,10 +210,19 @@ if ! $SKIP_TOMCAT; then
   mkdir -p /opt/bustime/oba/tds-bundle
   if [[ ! -d "$TOMCAT_HOME" ]]; then
     ( cd "$TOMCAT_DIR" \
-      && curl -sSLO "https://archive.apache.org/dist/tomcat/tomcat-8/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz" \
+      && curl -sSLO "https://archive.apache.org/dist/tomcat/tomcat-9/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz" \
       && tar zxf "apache-tomcat-${TOMCAT_VERSION}.tar.gz" )
   else
     echo "Tomcat already present at $TOMCAT_HOME"
+  fi
+  # Hessian 4.0.38 reflects into JDK internals, so Tomcat on Java 21 needs these opens
+  # (same flags as the Docker images' setenv.sh).
+  if [[ ! -f "$TOMCAT_HOME/bin/setenv.sh" ]]; then
+    log "Writing $TOMCAT_HOME/bin/setenv.sh (Java 21 --add-opens for Hessian)"
+    cat > "$TOMCAT_HOME/bin/setenv.sh" <<'SETENV'
+CATALINA_OPTS="$CATALINA_OPTS --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.math=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED"
+export CATALINA_OPTS
+SETENV
   fi
 else
   log "Skipping Tomcat setup (--skip-tomcat)"
@@ -339,13 +348,13 @@ cat <<'EOF'
 ================================================================
   [ ] Help -> Manage Subscriptions -> Activate Subscription
   [ ] Plugins menu -> search "/suggested" -> install all
-  [ ] File -> Project Structure -> SDK -> download Corretto 11 (restart IDE)
+  [ ] File -> Project Structure -> SDK -> download Corretto 21 (restart IDE)
   [ ] Maven profiles panel (m icon): uncheck cloud, check eclipse-only,
       check local-single-port, uncheck include-integration-tests,
       check skip-integration-tests
   [ ] Run -> Edit Configurations -> + Tomcat Server (Local)
         Name: bustime-app
-        Tomcat Home: src/iworkspace-servers/bustime/app/apache-tomcat-8.5.91
+        Tomcat Home: src/iworkspace-servers/bustime/app/apache-tomcat-9.0.124
         Deployment tab: add these artifacts
           - onebusaway-nyc-transit-data-federation-webapp:war exploded
             -> context: /onebusaway-nyc-transit-data-federation-webapp

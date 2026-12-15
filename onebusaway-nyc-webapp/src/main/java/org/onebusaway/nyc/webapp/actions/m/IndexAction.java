@@ -15,7 +15,6 @@
  */
 package org.onebusaway.nyc.webapp.actions.m;
 
-import java.text.DateFormat;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -41,6 +40,8 @@ import org.onebusaway.transit_data.model.RouteBean;
 import org.onebusaway.transit_data.model.service_alerts.ServiceAlertBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
 
 public class IndexAction extends OneBusAwayNYCActionSupport {
 
@@ -236,7 +237,8 @@ public class IndexAction extends OneBusAwayNYCActionSupport {
   }
 
   public String getLastUpdateTime() {
-    return DateFormat.getTimeInstance().format(new Date());
+    // Explicit pattern: Java 21 locale data puts a narrow no-break space before AM/PM (OBANYC-4251).
+    return new SimpleDateFormat("h:mm:ss a", Locale.US).format(new Date());
   }
 
   public String getResultType() {

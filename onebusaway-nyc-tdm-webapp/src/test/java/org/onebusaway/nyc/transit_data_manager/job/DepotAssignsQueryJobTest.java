@@ -108,4 +108,22 @@ public class DepotAssignsQueryJobTest {
         Assert.assertFalse(file.exists());
     }
 
+    // Same counts as LineNumberReader before Java 19: a last line with no line break isn't counted.
+    @Test
+    public void testNumberOfLinesCountsLineBreaks() throws IOException {
+        Assert.assertEquals(0, linesIn(""));
+        Assert.assertEquals(1, linesIn("a\nb"));
+        Assert.assertEquals(2, linesIn("a\nb\n"));
+        Assert.assertEquals(2, linesIn("a\r\nb\r\n"));
+        Assert.assertEquals(2, linesIn("a\rb\r"));
+        Assert.assertEquals(3, linesIn("\n\n\n"));
+    }
+
+    private int linesIn(String content) throws IOException {
+        File file = File.createTempFile("depot_assigns_lines", ".txt");
+        file.deleteOnExit();
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        return depotAssignsQueryJob.getNumberOfLinesForFile(file);
+    }
+
 }
