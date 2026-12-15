@@ -31,6 +31,8 @@ public class GtfsRealtimeController {
 
     private static long DEFAULT_ALERT_REFRESH_INTERVAL = 60 * 1000;
 
+    private static final String PROTOBUF_CONTENT_TYPE = "application/protobuf";
+
     private FeedMessageService _vehicleUpdateService;
     private FeedMessageService _tripUpdateService;
     private FeedMessageService _serviceAlertService;
@@ -98,7 +100,10 @@ public class GtfsRealtimeController {
         if (debug) {
             response.getWriter().print(msg.toString());
         } else {
-            msg.writeTo(response.getOutputStream());
+            byte[] bytes = msg.toByteArray();
+            response.setContentType(PROTOBUF_CONTENT_TYPE);
+            response.setContentLength(bytes.length);
+            response.getOutputStream().write(bytes);
         }
     }
 
