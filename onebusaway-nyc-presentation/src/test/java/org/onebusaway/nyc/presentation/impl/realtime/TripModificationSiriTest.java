@@ -26,6 +26,8 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,6 +53,7 @@ import org.onebusaway.nyc.presentation.service.realtime.siri.SiriMonitoredVehicl
 import org.onebusaway.nyc.presentation.service.realtime.siri.SiriOnwardCallsBuilderService;
 import org.onebusaway.nyc.siri.support.SiriTripDetourStatusExtension;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
+import org.onebusaway.nyc.transit_data.util.TripModificationDiffUtil;
 import org.onebusaway.transit_data.model.AgencyBean;
 import org.onebusaway.transit_data.model.RouteBean;
 import org.onebusaway.transit_data.model.StopBean;
@@ -100,8 +103,16 @@ public class TripModificationSiriTest {
         Collections.emptyMap(), Collections.emptyMap());
   }
 
+  // Answer the way the real TDS does: the full diff with shapes and stop-time maps stripped.
   private void stubDiff(TripModificationDiff diff) {
-    when(_tds.getTripModificationDiff(any(AgencyAndId.class), anyString())).thenReturn(diff);
+    when(_tds.getTripModificationDiffStopChangesOnly(any(AgencyAndId.class), anyString()))
+        .thenReturn(TripModificationDiffUtil.withStopChangesOnly(diff));
+  }
+
+  private void verifyNoFullDiffFetch() {
+    verify(_tds, never()).getTripModificationDiff(any(AgencyAndId.class), anyString());
+    verify(_tds, never()).getAllTripModificationDiffs(anyString());
+    verify(_tds, never()).getAllTripModificationDiffsById(anyString());
   }
 
   private static TripBean trip() {
@@ -204,6 +215,31 @@ public class TripModificationSiriTest {
     expected.put("3", ChangeType.REMOVED);
     expected.put("4", ChangeType.TIME_CHANGED);
     assertEquals(expected, captureStopChangeMap());
+
+    verify(_tds, times(1)).getTripModificationDiffStopChangesOnly(
+        eq(AgencyAndId.convertFromString(TRIP_ID)), anyString());
+    verifyNoFullDiffFetch();
+  }
+
+  @Test
+  public void stopChangesOnlyCopyDropsShapesAndStopTimes() {
+    List<StopChangeDiff> changes = Arrays.asList(change("2", ChangeType.ADDED));
+    TripModificationDiff full = diff(changes);
+    TripModificationDiff slim = TripModificationDiffUtil.withStopChangesOnly(full);
+
+    assertEquals(full.getFeedId(), slim.getFeedId());
+    assertEquals(full.getEntityId(), slim.getEntityId());
+    assertEquals(full.getTripId(), slim.getTripId());
+    assertEquals(full.getEffectiveServiceDate(), slim.getEffectiveServiceDate());
+    assertEquals(full.getLastUpdated(), slim.getLastUpdated());
+    assertEquals(changes, slim.getChanges());
+    assertNull(slim.getShapeDiff());
+    assertNull(slim.getOriginalStopTimes());
+    assertNull(slim.getModifiedStopTimes());
+    assertNull(slim.getRemovedBySequence());
+    assertNull(slim.getAddedBySequence());
+    assertNull(TripModificationDiffUtil.withStopChangesOnly(null));
+    assertNull(TripModificationDiffUtil.withStopChangesOnly(diff(null)).getChanges());
   }
 
   @Test
@@ -255,11 +291,14 @@ public class TripModificationSiriTest {
     VehicleActivityStructure activity = vehicleActivity();
     SiriTripDetourStatusExtension ext = (SiriTripDetourStatusExtension) activity.getExtensions().getAny();
     assertTrue(ext.isDetour());
+    verify(_tds, times(1)).getTripModificationDiffStopChangesOnly(any(AgencyAndId.class), anyString());
+    verifyNoFullDiffFetch();
   }
 
   @Test
   public void noDetourExtensionWithoutDiff() {
     stubDiff(null);
     assertNull(vehicleActivity().getExtensions());
+    verifyNoFullDiffFetch();
   }
 }

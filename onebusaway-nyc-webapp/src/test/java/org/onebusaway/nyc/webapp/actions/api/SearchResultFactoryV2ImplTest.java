@@ -21,6 +21,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.onebusaway.nyc.webapp.actions.api.TripModsTestSupport.*;
 
@@ -40,7 +43,6 @@ import org.junit.Test;
 import org.onebusaway.nyc.presentation.service.realtime.RealtimeService;
 import org.onebusaway.nyc.presentation.service.search.SearchService;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
-import org.onebusaway.nyc.webapp.actions.api.model.PolylineWithStatus;
 import org.onebusaway.nyc.webapp.actions.api.model.RouteAtStopV2;
 import org.onebusaway.nyc.webapp.actions.api.model.RouteDirectionV2;
 import org.onebusaway.nyc.webapp.actions.api.model.RouteResultV2;
@@ -116,8 +118,7 @@ public class SearchResultFactoryV2ImplTest {
   }
 
   private void stubTripModLookups() {
-    when(_tds.getAllTripModificationDiffs(today)).thenReturn(diffs);
-    when(_tds.getTrip(anyString())).thenAnswer(inv -> trips.get(inv.getArgument(0)));
+    stubDiffsByDirectionForRoute(_tds, today, diffs, trips);
   }
 
   private static List<String> polylines(RouteDirectionV2 dir) {
@@ -180,6 +181,29 @@ public class SearchResultFactoryV2ImplTest {
     RouteDirectionV2 r2d0 = routes.get(1).getDirections().get(0);
     assertEquals(Collections.singletonList("r2d0:canonical"), polylines(r2d0));
     assertEquals(map(a.getId(), "removed"), stops(r2d0));
+  }
+
+  @Test
+  public void oneTripModCallPerRoutePerRequest() {
+    // One factory serves one search request: a stop result plus route results
+    // that repeat its routes, as a lat/lon search does.
+    _factory.getStopResult(a, Collections.emptySet());
+    _factory.getRouteResult(r1);
+    _factory.getRouteResult(r2);
+    _factory.getRouteResult(r1);
+
+    verify(_tds, times(1)).getTripModificationDiffsByDirectionForRoute(r1.getId(), today);
+    verify(_tds, times(1)).getTripModificationDiffsByDirectionForRoute(r2.getId(), today);
+    verify(_tds, never()).getTrip(anyString());
+    verify(_tds, never()).getAllTripModificationDiffs(anyString());
+    verify(_tds, never()).getAllTripModificationDiffsById(anyString());
+  }
+
+  @Test
+  public void newFactoryFetchesAgain() {
+    _factory.getRouteResult(r1);
+    new SearchResultFactoryV2Impl(mock(SearchService.class), _tds, mock(RealtimeService.class)).getRouteResult(r1);
+    verify(_tds, times(2)).getTripModificationDiffsByDirectionForRoute(r1.getId(), today);
   }
 
   @Test

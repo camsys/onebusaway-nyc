@@ -22,6 +22,9 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.onebusaway.nyc.webapp.actions.api.TripModsTestSupport.*;
 
@@ -123,8 +126,7 @@ public class StopForIdActionTest {
   }
 
   private void stubTripModLookups() {
-    when(_tds.getAllTripModificationDiffs(today)).thenReturn(diffs);
-    when(_tds.getTrip(anyString())).thenAnswer(inv -> trips.get(inv.getArgument(0)));
+    stubDiffsByDirectionForRoute(_tds, today, diffs, trips);
   }
 
   private JsonNode run() throws Exception {
@@ -155,6 +157,16 @@ public class StopForIdActionTest {
     expected.put("MTA NYCT_R2/0", "removed");
     // MTA NYCT_R2/1 does not serve the stop, so it is not listed
     assertEquals(expected, statuses);
+  }
+
+  @Test
+  public void oneTripModCallPerRouteAndNoPerDiffTripLookups() throws Exception {
+    run();
+    verify(_tds, times(1)).getTripModificationDiffsByDirectionForRoute(r1.getId(), today);
+    verify(_tds, times(1)).getTripModificationDiffsByDirectionForRoute(r2.getId(), today);
+    verify(_tds, never()).getTrip(anyString());
+    verify(_tds, never()).getAllTripModificationDiffs(anyString());
+    verify(_tds, never()).getAllTripModificationDiffsById(anyString());
   }
 
   @Test

@@ -19,8 +19,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 import org.onebusaway.geospatial.model.EncodedPolylineBean;
+import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
+import org.onebusaway.nyc.transit_data.util.TripModificationDiffUtil;
 import org.onebusaway.transit_data.model.AgencyBean;
 import org.onebusaway.transit_data.model.NameBean;
 import org.onebusaway.transit_data.model.RouteBean;
@@ -82,6 +89,18 @@ final class TripModsTestSupport {
     return new TripModificationDiff("feed", "entity-" + tripId, tripId, 0L, 0L,
         Collections.emptyMap(), Collections.emptyMap(), list, shape,
         Collections.emptyMap(), Collections.emptyMap());
+  }
+
+  /**
+   * Makes the mocked TDS answer the by-route lookup the way the real one does:
+   * by running the shared grouping over the given diffs and trips. The
+   * per-diff getTrip and the fetch-all call are left unstubbed, so tests can
+   * verify the webapp no longer makes them.
+   */
+  static void stubDiffsByDirectionForRoute(NycTransitDataService tds, String serviceDate,
+                                          List<TripModificationDiff> diffs, Map<String, TripBean> trips) {
+    when(tds.getTripModificationDiffsByDirectionForRoute(anyString(), eq(serviceDate))).thenAnswer(inv ->
+        TripModificationDiffUtil.groupByDirectionForRoute(diffs, inv.getArgument(0), trips::get));
   }
 
   static TripModificationDiff diffWithoutChanges(String tripId) {

@@ -96,5 +96,28 @@ public interface NycTransitDataService extends TransitDataService {
 
 	Map<AgencyAndId, TripModificationDiff> getAllTripModificationDiffsById(String serviceDate);
 
+	/**
+	 * The trip modification diffs for one route on a service date, grouped by
+	 * the direction id of each diff's trip. Diffs whose trip isn't found or has
+	 * no direction id are left out. Within a direction, diffs keep the order of
+	 * {@link #getAllTripModificationDiffs(String)}.
+	 *
+	 * Lets remote callers filter by route without one getTrip call per diff.
+	 *
+	 * @param routeId     Agency-and-ID of the route
+	 * @param serviceDate yyyyMMdd
+	 * @return directionId to diffs; empty if none
+	 */
+	Map<String, List<TripModificationDiff>> getTripModificationDiffsByDirectionForRoute(String routeId,
+																						String serviceDate);
+
+	/**
+	 * Same lookup as {@link #getTripModificationDiff(AgencyAndId, String)}, but
+	 * the returned diff carries only its ids, dates and stop changes. The shape
+	 * diff and the stop-time snapshot maps are null. For callers that only need
+	 * to know whether a trip is modified and which stops changed.
+	 */
+	TripModificationDiff getTripModificationDiffStopChangesOnly(AgencyAndId tripId, String serviceDate);
+
 	Map<String, TimepointPredictionRecord> getPredictionRecordsForVehicleAndTripByStopId(String vehicleId, String tripId);
 }

@@ -26,7 +26,6 @@ import org.onebusaway.transit_data.model.*;
 import org.onebusaway.transit_data.model.trip_mods.ShapeModificationDiff;
 import org.onebusaway.transit_data.model.trip_mods.StopChangeDiff;
 import org.onebusaway.transit_data.model.trip_mods.TripModificationDiff;
-import org.onebusaway.transit_data.model.trips.TripBean;
 import org.onebusaway.util.AgencyAndIdLibrary;
 
 import java.time.LocalDate;
@@ -41,6 +40,9 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
     private NycTransitDataService _nycTransitDataService;
 
     private RealtimeService _realtimeService;
+
+    // Per-instance (the factory is created per search request): "routeId|yyyyMMdd" -> directionId -> diffs
+    private final Map<String, Map<String, List<TripModificationDiff>>> _diffsByDirectionByRouteAndDate = new HashMap<>();
 
     public SearchResultFactoryV2Impl(SearchService searchService, NycTransitDataService nycTransitDataService, RealtimeService realtimeService) {
         super(searchService, nycTransitDataService, realtimeService);
@@ -60,12 +62,7 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
             stopIdToStopBeanMap.put(stopBean.getId(), stopBean);
         }
 
-        // Fetch and filter diffs for this route once, then group by direction ID
-        Collection<TripModificationDiff> routeDiffs = filterDiffsByRoute(
-                _nycTransitDataService.getAllTripModificationDiffs(
-                        LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))),
-                routeBean.getId());
-        Map<String, List<TripModificationDiff>> diffsByDirection = groupDiffsByDirection(routeDiffs);
+        Map<String, List<TripModificationDiff>> diffsByDirection = getDiffsByDirection(routeBean.getId());
 
         List<StopGroupingBean> stopGroupings = stopsForRoute.getStopGroupings();
         for (StopGroupingBean stopGroupingBean : stopGroupings) {
@@ -122,12 +119,7 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
                 stopIdToStopBeanMap.put(stopBeanForRoute.getId(), stopBeanForRoute);
             }
 
-            // Fetch and filter diffs for this route once, then group by direction ID
-            Collection<TripModificationDiff> routeDiffs = filterDiffsByRoute(
-                    _nycTransitDataService.getAllTripModificationDiffs(
-                            LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))),
-                    routeBean.getId());
-            Map<String, List<TripModificationDiff>> diffsByDirection = groupDiffsByDirection(routeDiffs);
+            Map<String, List<TripModificationDiff>> diffsByDirection = getDiffsByDirection(routeBean.getId());
 
             List<RouteDirectionV2> directions = new ArrayList<>();
             List<StopGroupingBean> stopGroupings = stopsForRoute.getStopGroupings();
@@ -185,17 +177,20 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
     }
 
     /**
-     * Groups route-filtered diffs by the direction ID of their trip.
+     * Today's diffs for a route, grouped by the direction ID of their trip.
+     * The TDS does the route filter and grouping, so this is one remote call
+     * per route. Results are kept for the life of this factory, which is
+     * created per search request, so a route that shows up in several results
+     * of one search is fetched once. Nothing is kept across requests.
      */
-    private Map<String, List<TripModificationDiff>> groupDiffsByDirection(Collection<TripModificationDiff> diffs) {
-        Map<String, List<TripModificationDiff>> map = new HashMap<>();
-        for (TripModificationDiff diff : diffs) {
-            TripBean trip = _nycTransitDataService.getTrip(diff.getTripId());
-            if (trip != null && trip.getDirectionId() != null) {
-                map.computeIfAbsent(trip.getDirectionId(), k -> new ArrayList<>()).add(diff);
-            }
-        }
-        return map;
+    private Map<String, List<TripModificationDiff>> getDiffsByDirection(String routeId) {
+        if (routeId == null) return Collections.emptyMap();
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        return _diffsByDirectionByRouteAndDate.computeIfAbsent(routeId + "|" + today, k -> {
+            Map<String, List<TripModificationDiff>> byDirection =
+                    _nycTransitDataService.getTripModificationDiffsByDirectionForRoute(routeId, today);
+            return byDirection != null ? byDirection : Collections.emptyMap();
+        });
     }
 
     /**
@@ -260,17 +255,6 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
         if ("removed".equals(newStatus)) return true;
         if ("detour".equals(newStatus) && "canonical".equals(existing)) return true;
         return false;
-    }
-
-    private Collection<TripModificationDiff> filterDiffsByRoute(Collection<TripModificationDiff> diffs, String routeId) {
-        if (diffs == null || routeId == null) return Collections.emptyList();
-        return diffs.stream()
-                .filter(diff -> {
-                    TripBean trip = _nycTransitDataService.getTrip(diff.getTripId());
-                    return trip != null && trip.getRoute() != null
-                            && routeId.equals(trip.getRoute().getId());
-                })
-                .collect(Collectors.toList());
     }
 
     @Override

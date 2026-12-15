@@ -26,6 +26,7 @@ import org.onebusaway.geospatial.model.EncodedPolylineBean;
 import org.onebusaway.gtfs.model.AgencyAndId;
 import org.onebusaway.gtfs.model.calendar.ServiceDate;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
+import org.onebusaway.nyc.transit_data.util.TripModificationDiffUtil;
 import org.onebusaway.nyc.transit_data_federation.bundle.tasks.stif.stifExtract.model.BustrekDatum;
 import org.onebusaway.nyc.transit_data_federation.impl.nyc.BundleSearchServiceImpl;
 import org.onebusaway.nyc.transit_data_federation.impl.nyc.NycRouteTypeService;
@@ -840,5 +841,18 @@ class NycTransitDataServiceImpl implements NycTransitDataService {
 		// diverge from the vehicle tracker's serviceDate (e.g. blocks running past midnight).
 		// The cache is keyed by trip ID with one entry per trip, so the filter adds no value.
 		return _transitDataService.getTripModificationDiffs(tripId, null).orElse(null);
+	}
+
+	@Override
+	public Map<String, List<TripModificationDiff>> getTripModificationDiffsByDirectionForRoute(String routeId,
+																							   String serviceDate) {
+		blockUntilBundleIsReady();
+		return TripModificationDiffUtil.groupByDirectionForRoute(
+				getAllTripModificationDiffs(serviceDate), routeId, _transitDataService::getTrip);
+	}
+
+	@Override
+	public TripModificationDiff getTripModificationDiffStopChangesOnly(AgencyAndId tripId, String serviceDate) {
+		return TripModificationDiffUtil.withStopChangesOnly(getTripModificationDiff(tripId, serviceDate));
 	}
 }
