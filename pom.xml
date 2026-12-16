@@ -668,6 +668,13 @@
                 <artifactId>jersey-server</artifactId>
                 <version>${jersey-version}</version>
             </dependency>
+            <!-- jersey-server stopped bringing this in at runtime (test scope only since 2.3x);
+                 without it Jersey has no XML writer and @Produces("application/xml") fails -->
+            <dependency>
+                <groupId>org.glassfish.jersey.media</groupId>
+                <artifactId>jersey-media-jaxb</artifactId>
+                <version>${jersey-version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.glassfish.jersey.ext</groupId>
                 <artifactId>jersey-spring5</artifactId>
