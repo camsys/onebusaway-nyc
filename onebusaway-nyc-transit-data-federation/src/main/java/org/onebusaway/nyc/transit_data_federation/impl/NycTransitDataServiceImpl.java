@@ -841,4 +841,39 @@ class NycTransitDataServiceImpl implements NycTransitDataService {
 		// The cache is keyed by trip ID with one entry per trip, so the filter adds no value.
 		return _transitDataService.getTripModificationDiffs(tripId, null).orElse(null);
 	}
+
+	@Override
+	public Map<String, List<TripModificationDiff>> getTripModificationDiffsByDirectionForRoute(String routeId,
+																							   String serviceDate) {
+		blockUntilBundleIsReady();
+		Collection<TripModificationDiff> diffs = getAllTripModificationDiffs(serviceDate);
+		Map<String, List<TripModificationDiff>> byDirection = new LinkedHashMap<>();
+		if (diffs == null || routeId == null) {
+			return byDirection;
+		}
+		for (TripModificationDiff diff : diffs) {
+			TripBean trip = _transitDataService.getTrip(diff.getTripId());
+			if (trip == null || trip.getRoute() == null || !routeId.equals(trip.getRoute().getId())) {
+				continue;
+			}
+			if (trip.getDirectionId() == null) {
+				continue;
+			}
+			byDirection.computeIfAbsent(trip.getDirectionId(), k -> new ArrayList<>()).add(diff);
+		}
+		return byDirection;
+	}
+
+	@Override
+	public TripModificationDiff getTripModificationDiffStopChangesOnly(AgencyAndId tripId, String serviceDate) {
+		TripModificationDiff diff = getTripModificationDiff(tripId, serviceDate);
+		if (diff == null) {
+			return null;
+		}
+		return new TripModificationDiff(diff.getFeedId(), diff.getEntityId(), diff.getTripId(),
+				diff.getEffectiveServiceDate(), diff.getLastUpdated(),
+				null, null,
+				diff.getChanges() == null ? null : new ArrayList<>(diff.getChanges()),
+				null, null, null);
+	}
 }

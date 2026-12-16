@@ -243,8 +243,9 @@ public class SiriMonitoredVehicleJourneyBuilderServiceImpl implements SiriMonito
         try {
             String serviceDate = new SimpleDateFormat("yyyyMMdd")
                     .format(new Date(currentlyActiveTripOnBlock.getServiceDate()));
+            // Only the stop changes are used here, so skip shipping shapes over Hessian
             TripModificationDiff diff = _nycTransitDataService
-                    .getTripModificationDiff(AgencyAndId.convertFromString(tripOnBlock.getId()), serviceDate);
+                    .getTripModificationDiffStopChangesOnly(AgencyAndId.convertFromString(tripOnBlock.getId()), serviceDate);
             if (diff != null && diff.getChanges() != null) {
                 for (StopChangeDiff change : diff.getChanges()) {
                     stopChangeMap.put(change.getStopId(), change.getChangeType());

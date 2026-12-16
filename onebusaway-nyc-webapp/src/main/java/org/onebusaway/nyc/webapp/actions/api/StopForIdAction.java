@@ -18,11 +18,10 @@ package org.onebusaway.nyc.webapp.actions.api;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.List;
+import java.util.Map;
 
 import org.codehaus.jackson.map.ObjectMapper;
 import org.onebusaway.gtfs.model.AgencyAndId;
@@ -41,7 +40,6 @@ import org.onebusaway.transit_data.model.StopGroupingBean;
 import org.onebusaway.transit_data.model.StopsForRouteBean;
 import org.onebusaway.transit_data.model.trip_mods.StopChangeDiff;
 import org.onebusaway.transit_data.model.trip_mods.TripModificationDiff;
-import org.onebusaway.transit_data.model.trips.TripBean;
 import org.onebusaway.util.AgencyAndIdLibrary;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,12 +92,13 @@ public class StopForIdAction extends OneBusAwayNYCActionSupport {
     }
 
     String today = new SimpleDateFormat("yyyyMMdd").format(new Date());
-    Collection<TripModificationDiff> allDiffs =
-            _nycTransitDataService.getAllTripModificationDiffs(today);
 
     List<RouteAtStop> routesAtStop = new ArrayList<RouteAtStop>();
     for (RouteBean routeBean : stop.getRoutes()) {
       StopsForRouteBean stopsForRoute = _nycTransitDataService.getStopsForRoute(routeBean.getId());
+
+      Map<String, List<TripModificationDiff>> diffsByDirection =
+              _nycTransitDataService.getTripModificationDiffsByDirectionForRoute(routeBean.getId(), today);
 
       List<RouteDirection> routeDirections = new ArrayList<RouteDirection>();
       List<StopGroupingBean> stopGroupings = stopsForRoute.getStopGroupings();
@@ -134,8 +133,8 @@ public class StopForIdAction extends OneBusAwayNYCActionSupport {
               hasUpcomingScheduledService = true;
             }
 
-            String detourStatus = getStopDetourStatus(
-                    _stopId, routeBean.getId(), stopGroupBean.getId(), allDiffs);
+            String detourStatus = getStopDetourStatus(_stopId,
+                    diffsByDirection == null ? null : diffsByDirection.get(stopGroupBean.getId()));
 
             routeDirections.add(new RouteDirection(stopGroupBean, null, null,
                     hasUpcomingScheduledService, detourStatus));
@@ -162,18 +161,16 @@ public class StopForIdAction extends OneBusAwayNYCActionSupport {
   }
 
   /**
-   * Returns "removed", "detour", or null for a given stop/route/direction
-   * based on today's active trip modifications. Priority: removed > detour.
+   * Returns "removed", "detour", or null for a stop, given today's diffs for
+   * one route and direction. The first ADDED or REMOVED change for the stop,
+   * in diff order, decides the result.
+   * Search-v2 ({@link SearchResultFactoryV2Impl}) ranks removed above detour
+   * instead, so the two can differ; no spec settles which is right (open
+   * question in OBANYC-4082).
    */
-  private String getStopDetourStatus(String stopId, String routeId, String directionId,
-                                     Collection<TripModificationDiff> allDiffs) {
-    if (allDiffs == null || allDiffs.isEmpty()) return null;
-    String result = null;
-    for (TripModificationDiff diff : allDiffs) {
-      TripBean trip = _nycTransitDataService.getTrip(diff.getTripId());
-      if (trip == null || trip.getRoute() == null) continue;
-      if (!routeId.equals(trip.getRoute().getId())) continue;
-      if (!directionId.equals(trip.getDirectionId())) continue;
+  private String getStopDetourStatus(String stopId, List<TripModificationDiff> directionDiffs) {
+    if (directionDiffs == null || directionDiffs.isEmpty()) return null;
+    for (TripModificationDiff diff : directionDiffs) {
       if (diff.getChanges() == null) continue;
       for (StopChangeDiff change : diff.getChanges()) {
         if (!stopId.equals(change.getStopId())) continue;
@@ -181,7 +178,7 @@ public class StopForIdAction extends OneBusAwayNYCActionSupport {
         if (change.getChangeType() == StopChangeDiff.ChangeType.ADDED) return "detour";
       }
     }
-    return result;
+    return null;
   }
 
   private Siri generateSiriResponse(List<MonitoredStopVisitStructure> visits, AgencyAndId stopId) {

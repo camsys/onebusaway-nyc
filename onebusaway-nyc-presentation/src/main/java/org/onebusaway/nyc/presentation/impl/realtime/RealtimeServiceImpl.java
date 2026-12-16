@@ -504,8 +504,9 @@ public class RealtimeServiceImpl implements RealtimeService {
     private void setTripDetourStatusExtension(VehicleActivityStructure activity, String tripId, long serviceDateEpochMs) {
         try {
             String serviceDate = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date(serviceDateEpochMs));
+            // Only whether a diff exists is used here, so skip shipping shapes over Hessian
             TripModificationDiff diff = _nycTransitDataService
-                    .getTripModificationDiff(AgencyAndId.convertFromString(tripId), serviceDate);
+                    .getTripModificationDiffStopChangesOnly(AgencyAndId.convertFromString(tripId), serviceDate);
             if (diff != null) {
                 SiriTripDetourStatusExtension tripDetourStatus = new SiriTripDetourStatusExtension();
                 tripDetourStatus.setDetour(true);

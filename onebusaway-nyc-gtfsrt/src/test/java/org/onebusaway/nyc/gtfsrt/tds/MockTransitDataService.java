@@ -623,6 +623,17 @@ public class MockTransitDataService implements NycTransitDataService {
     }
 
     @Override
+    public Map<String, List<TripModificationDiff>> getTripModificationDiffsByDirectionForRoute(String routeId,
+                                                                                            String serviceDate) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public TripModificationDiff getTripModificationDiffStopChangesOnly(AgencyAndId tripId, String serviceDate) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public Map<String, TimepointPredictionRecord> getPredictionRecordsForVehicleAndTripByStopId(String vehicleId, String id) {
         throw new UnsupportedOperationException();
     }
