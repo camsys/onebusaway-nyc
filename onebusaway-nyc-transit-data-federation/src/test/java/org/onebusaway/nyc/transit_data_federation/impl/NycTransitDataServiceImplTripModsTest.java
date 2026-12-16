@@ -131,11 +131,22 @@ public class NycTransitDataServiceImplTripModsTest {
     when(_template.getTripModificationDiffs(tripId, null)).thenReturn(Optional.of(full));
 
     TripModificationDiff slim = _service.getTripModificationDiffStopChangesOnly(tripId, "20261215");
+    assertEquals(full.getFeedId(), slim.getFeedId());
+    assertEquals(full.getEntityId(), slim.getEntityId());
     assertEquals(full.getTripId(), slim.getTripId());
+    assertEquals(full.getEffectiveServiceDate(), slim.getEffectiveServiceDate());
+    assertEquals(full.getLastUpdated(), slim.getLastUpdated());
     assertEquals(full.getChanges(), slim.getChanges());
     assertNull(slim.getShapeDiff());
     assertNull(slim.getOriginalStopTimes());
     assertNull(slim.getModifiedStopTimes());
+    assertNull(slim.getRemovedBySequence());
+    assertNull(slim.getAddedBySequence());
+
+    AgencyAndId noChanges = AgencyAndId.convertFromString("MTA NYCT_T3");
+    when(_template.getTripModificationDiffs(noChanges, null)).thenReturn(Optional.of(
+        new TripModificationDiff("feed", "e", "MTA NYCT_T3", 0L, 0L, null, null, null, null, null, null)));
+    assertNull(_service.getTripModificationDiffStopChangesOnly(noChanges, "20261215").getChanges());
 
     AgencyAndId other = AgencyAndId.convertFromString("MTA NYCT_T2");
     when(_template.getTripModificationDiffs(other, null)).thenReturn(Optional.empty());

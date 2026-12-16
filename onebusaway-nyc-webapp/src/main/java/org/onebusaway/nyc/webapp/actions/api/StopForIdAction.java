@@ -97,8 +97,6 @@ public class StopForIdAction extends OneBusAwayNYCActionSupport {
     for (RouteBean routeBean : stop.getRoutes()) {
       StopsForRouteBean stopsForRoute = _nycTransitDataService.getStopsForRoute(routeBean.getId());
 
-      // One call per route; the TDS filters by route and groups by direction,
-      // so we don't look up each diff's trip over the wire.
       Map<String, List<TripModificationDiff>> diffsByDirection =
               _nycTransitDataService.getTripModificationDiffsByDirectionForRoute(routeBean.getId(), today);
 
@@ -166,6 +164,9 @@ public class StopForIdAction extends OneBusAwayNYCActionSupport {
    * Returns "removed", "detour", or null for a stop, given today's diffs for
    * one route and direction. The first ADDED or REMOVED change for the stop,
    * in diff order, decides the result.
+   * Search-v2 ({@link SearchResultFactoryV2Impl}) ranks removed above detour
+   * instead, so the two can differ; no spec settles which is right (open
+   * question in OBANYC-4082).
    */
   private String getStopDetourStatus(String stopId, List<TripModificationDiff> directionDiffs) {
     if (directionDiffs == null || directionDiffs.isEmpty()) return null;

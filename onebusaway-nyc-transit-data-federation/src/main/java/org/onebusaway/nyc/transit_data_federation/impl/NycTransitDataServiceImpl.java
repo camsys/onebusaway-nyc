@@ -26,7 +26,6 @@ import org.onebusaway.geospatial.model.EncodedPolylineBean;
 import org.onebusaway.gtfs.model.AgencyAndId;
 import org.onebusaway.gtfs.model.calendar.ServiceDate;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
-import org.onebusaway.nyc.transit_data.util.TripModificationDiffUtil;
 import org.onebusaway.nyc.transit_data_federation.bundle.tasks.stif.stifExtract.model.BustrekDatum;
 import org.onebusaway.nyc.transit_data_federation.impl.nyc.BundleSearchServiceImpl;
 import org.onebusaway.nyc.transit_data_federation.impl.nyc.NycRouteTypeService;
@@ -847,12 +846,34 @@ class NycTransitDataServiceImpl implements NycTransitDataService {
 	public Map<String, List<TripModificationDiff>> getTripModificationDiffsByDirectionForRoute(String routeId,
 																							   String serviceDate) {
 		blockUntilBundleIsReady();
-		return TripModificationDiffUtil.groupByDirectionForRoute(
-				getAllTripModificationDiffs(serviceDate), routeId, _transitDataService::getTrip);
+		Collection<TripModificationDiff> diffs = getAllTripModificationDiffs(serviceDate);
+		Map<String, List<TripModificationDiff>> byDirection = new LinkedHashMap<>();
+		if (diffs == null || routeId == null) {
+			return byDirection;
+		}
+		for (TripModificationDiff diff : diffs) {
+			TripBean trip = _transitDataService.getTrip(diff.getTripId());
+			if (trip == null || trip.getRoute() == null || !routeId.equals(trip.getRoute().getId())) {
+				continue;
+			}
+			if (trip.getDirectionId() == null) {
+				continue;
+			}
+			byDirection.computeIfAbsent(trip.getDirectionId(), k -> new ArrayList<>()).add(diff);
+		}
+		return byDirection;
 	}
 
 	@Override
 	public TripModificationDiff getTripModificationDiffStopChangesOnly(AgencyAndId tripId, String serviceDate) {
-		return TripModificationDiffUtil.withStopChangesOnly(getTripModificationDiff(tripId, serviceDate));
+		TripModificationDiff diff = getTripModificationDiff(tripId, serviceDate);
+		if (diff == null) {
+			return null;
+		}
+		return new TripModificationDiff(diff.getFeedId(), diff.getEntityId(), diff.getTripId(),
+				diff.getEffectiveServiceDate(), diff.getLastUpdated(),
+				null, null,
+				diff.getChanges() == null ? null : new ArrayList<>(diff.getChanges()),
+				null, null, null);
 	}
 }

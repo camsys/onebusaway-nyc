@@ -18,6 +18,7 @@ package org.onebusaway.nyc.webapp.actions.api;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,7 +28,6 @@ import static org.mockito.Mockito.when;
 
 import org.onebusaway.geospatial.model.EncodedPolylineBean;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
-import org.onebusaway.nyc.transit_data.util.TripModificationDiffUtil;
 import org.onebusaway.transit_data.model.AgencyBean;
 import org.onebusaway.transit_data.model.NameBean;
 import org.onebusaway.transit_data.model.RouteBean;
@@ -38,7 +38,6 @@ import org.onebusaway.transit_data.model.StopsForRouteBean;
 import org.onebusaway.transit_data.model.trip_mods.ShapeModificationDiff;
 import org.onebusaway.transit_data.model.trip_mods.StopChangeDiff;
 import org.onebusaway.transit_data.model.trip_mods.TripModificationDiff;
-import org.onebusaway.transit_data.model.trips.TripBean;
 
 /**
  * Small builders shared by the trip-modification tests in this package.
@@ -54,7 +53,8 @@ final class TripModsTestSupport {
     agency.setId("MTA NYCT");
     b.setAgency(agency);
     b.setId(id);
-    b.setShortName(id);
+    // differs from the id so passing the short name where the id belongs gets caught
+    b.setShortName("short-" + id);
     return b.create();
   }
 
@@ -67,14 +67,6 @@ final class TripModsTestSupport {
     s.setDirection("N");
     s.setRoutes(new ArrayList<>(Arrays.asList(routes)));
     return s;
-  }
-
-  static TripBean trip(String tripId, RouteBean route, String directionId) {
-    TripBean t = new TripBean();
-    t.setId(tripId);
-    t.setRoute(route);
-    t.setDirectionId(directionId);
-    return t;
   }
 
   static StopChangeDiff change(String stopId, StopChangeDiff.ChangeType type) {
@@ -92,15 +84,20 @@ final class TripModsTestSupport {
   }
 
   /**
-   * Makes the mocked TDS answer the by-route lookup the way the real one does:
-   * by running the shared grouping over the given diffs and trips. The
-   * per-diff getTrip and the fetch-all call are left unstubbed, so tests can
-   * verify the webapp no longer makes them.
+   * Makes the mocked TDS answer the by-route lookup from {@code byRoute}
+   * (route id -> direction id -> diffs), read when the call is made. Routes
+   * not in the map get an empty map.
    */
   static void stubDiffsByDirectionForRoute(NycTransitDataService tds, String serviceDate,
-                                          List<TripModificationDiff> diffs, Map<String, TripBean> trips) {
+                                          Map<String, Map<String, List<TripModificationDiff>>> byRoute) {
     when(tds.getTripModificationDiffsByDirectionForRoute(anyString(), eq(serviceDate))).thenAnswer(inv ->
-        TripModificationDiffUtil.groupByDirectionForRoute(diffs, inv.getArgument(0), trips::get));
+        byRoute.getOrDefault(inv.getArgument(0), Collections.emptyMap()));
+  }
+
+  static void addDiff(Map<String, Map<String, List<TripModificationDiff>>> byRoute, RouteBean route,
+                      String directionId, TripModificationDiff diff) {
+    byRoute.computeIfAbsent(route.getId(), k -> new LinkedHashMap<>())
+        .computeIfAbsent(directionId, k -> new ArrayList<>()).add(diff);
   }
 
   static TripModificationDiff diffWithoutChanges(String tripId) {

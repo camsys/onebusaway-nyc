@@ -29,7 +29,6 @@ import static org.onebusaway.nyc.webapp.actions.api.TripModsTestSupport.*;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -53,7 +52,6 @@ import org.onebusaway.transit_data.model.RouteBean;
 import org.onebusaway.transit_data.model.StopBean;
 import org.onebusaway.transit_data.model.trip_mods.StopChangeDiff.ChangeType;
 import org.onebusaway.transit_data.model.trip_mods.TripModificationDiff;
-import org.onebusaway.transit_data.model.trips.TripBean;
 
 /**
  * Pins the polylines and per-stop detourStatus that search-v2 returns for
@@ -72,8 +70,7 @@ public class SearchResultFactoryV2ImplTest {
   private NycTransitDataService _tds;
   private SearchResultFactoryV2Impl _factory;
 
-  private final Map<String, TripBean> trips = new HashMap<>();
-  private final List<TripModificationDiff> diffs = new ArrayList<>();
+  private final Map<String, Map<String, List<TripModificationDiff>>> diffsByRoute = new HashMap<>();
   private String today;
 
   @Before
@@ -95,30 +92,17 @@ public class SearchResultFactoryV2ImplTest {
     when(realtime.getVehiclesInServiceForRoute(anyString(), anyString(), anyLong())).thenReturn(false);
     when(realtime.getVehiclesInServiceForStopAndRoute(anyString(), anyString(), anyLong())).thenReturn(false);
 
-    addDiff(trip("MTA NYCT_T1", r1, "0"), diff("MTA NYCT_T1", null,
+    addDiff(diffsByRoute, r1, "0", diff("MTA NYCT_T1", null,
         change(b.getId(), ChangeType.ADDED), change(c.getId(), ChangeType.REMOVED)));
-    addDiff(trip("MTA NYCT_T2", r1, "0"), diff("MTA NYCT_T2", shape("pre", "orig", "repl", null),
+    addDiff(diffsByRoute, r1, "0", diff("MTA NYCT_T2", shape("pre", "orig", "repl", null),
         change(b.getId(), ChangeType.REMOVED), change(a.getId(), ChangeType.TIME_CHANGED)));
-    addDiff(trip("MTA NYCT_T3", r1, "0"), diff("MTA NYCT_T3", shape("pre3", "orig3", "repl3", "suf3")));
-    addDiff(trip("MTA NYCT_T4", r2, "0"), diff("MTA NYCT_T4", null, change(a.getId(), ChangeType.REMOVED)));
-    addDiff(null, diff("MTA NYCT_T5", shape("x", "x", "x", "x"), change(d.getId(), ChangeType.REMOVED)));
-    addDiff(trip("MTA NYCT_T6", r1, null), diff("MTA NYCT_T6", null, change(a.getId(), ChangeType.REMOVED)));
-    addDiff(trip("MTA NYCT_T7", r1, "1"), diff("MTA NYCT_T7", null,
+    addDiff(diffsByRoute, r1, "0", diff("MTA NYCT_T3", shape("pre3", "orig3", "repl3", "suf3")));
+    addDiff(diffsByRoute, r2, "0", diff("MTA NYCT_T4", null, change(a.getId(), ChangeType.REMOVED)));
+    addDiff(diffsByRoute, r1, "1", diff("MTA NYCT_T7", null,
         change(c.getId(), ChangeType.ADDED), change(d.getId(), ChangeType.UNCHANGED)));
-    addDiff(trip("MTA NYCT_T8", r1, "1"), diffWithoutChanges("MTA NYCT_T8"));
+    addDiff(diffsByRoute, r1, "1", diffWithoutChanges("MTA NYCT_T8"));
 
-    stubTripModLookups();
-  }
-
-  private void addDiff(TripBean trip, TripModificationDiff diff) {
-    if (trip != null) {
-      trips.put(trip.getId(), trip);
-    }
-    diffs.add(diff);
-  }
-
-  private void stubTripModLookups() {
-    stubDiffsByDirectionForRoute(_tds, today, diffs, trips);
+    stubDiffsByDirectionForRoute(_tds, today, diffsByRoute);
   }
 
   private static List<String> polylines(RouteDirectionV2 dir) {
@@ -208,7 +192,7 @@ public class SearchResultFactoryV2ImplTest {
 
   @Test
   public void noDiffs() {
-    diffs.clear();
+    diffsByRoute.clear();
     RouteResultV2 result = (RouteResultV2) _factory.getRouteResult(r1);
     RouteDirectionV2 d0 = result.getDirections().get(0);
     assertEquals(Collections.singletonList("r1d0:canonical"), polylines(d0));

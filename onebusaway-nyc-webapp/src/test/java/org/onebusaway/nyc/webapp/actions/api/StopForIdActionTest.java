@@ -53,7 +53,6 @@ import org.onebusaway.transit_data.model.StopBean;
 import org.onebusaway.transit_data.model.service_alerts.SituationQueryBean;
 import org.onebusaway.transit_data.model.trip_mods.StopChangeDiff.ChangeType;
 import org.onebusaway.transit_data.model.trip_mods.TripModificationDiff;
-import org.onebusaway.transit_data.model.trips.TripBean;
 
 /**
  * Pins the per-direction detourStatus that stop-for-id reports for a stop,
@@ -76,8 +75,7 @@ public class StopForIdActionTest {
   private final RouteBean r1 = route("MTA NYCT_R1");
   private final RouteBean r2 = route("MTA NYCT_R2");
 
-  private final Map<String, TripBean> trips = new HashMap<>();
-  private final List<TripModificationDiff> diffs = new ArrayList<>();
+  private final Map<String, Map<String, List<TripModificationDiff>>> diffsByRoute = new HashMap<>();
 
   private String today;
 
@@ -107,26 +105,14 @@ public class StopForIdActionTest {
         anyBoolean(), anyBoolean())).thenReturn(new ArrayList<>());
 
     // Order matters: stop-for-id reports the first ADDED/REMOVED change it meets.
-    addDiff(trip("MTA NYCT_T1", r1, "0"), diff("MTA NYCT_T1", null, change(STOP, ChangeType.ADDED)));
-    addDiff(trip("MTA NYCT_T2", r1, "0"), diff("MTA NYCT_T2", null, change(STOP, ChangeType.REMOVED)));
-    addDiff(trip("MTA NYCT_T3", r2, "0"), diff("MTA NYCT_T3", null, change(STOP, ChangeType.REMOVED)));
-    addDiff(trip("MTA NYCT_T4", r1, "1"), diff("MTA NYCT_T4", null, change(s3.getId(), ChangeType.REMOVED)));
-    addDiff(null, diff("MTA NYCT_T5", null, change(STOP, ChangeType.REMOVED)));
-    addDiff(trip("MTA NYCT_T6", r2, "1"), diff("MTA NYCT_T6", null, change(STOP, ChangeType.ADDED)));
-    addDiff(trip("MTA NYCT_T7", r1, "0"), diffWithoutChanges("MTA NYCT_T7"));
+    addDiff(diffsByRoute, r1, "0", diff("MTA NYCT_T1", null, change(STOP, ChangeType.ADDED)));
+    addDiff(diffsByRoute, r1, "0", diff("MTA NYCT_T2", null, change(STOP, ChangeType.REMOVED)));
+    addDiff(diffsByRoute, r2, "0", diff("MTA NYCT_T3", null, change(STOP, ChangeType.REMOVED)));
+    addDiff(diffsByRoute, r1, "1", diff("MTA NYCT_T4", null, change(s3.getId(), ChangeType.REMOVED)));
+    addDiff(diffsByRoute, r2, "1", diff("MTA NYCT_T6", null, change(STOP, ChangeType.ADDED)));
+    addDiff(diffsByRoute, r1, "0", diffWithoutChanges("MTA NYCT_T7"));
 
-    stubTripModLookups();
-  }
-
-  private void addDiff(TripBean trip, TripModificationDiff diff) {
-    if (trip != null) {
-      trips.put(trip.getId(), trip);
-    }
-    diffs.add(diff);
-  }
-
-  private void stubTripModLookups() {
-    stubDiffsByDirectionForRoute(_tds, today, diffs, trips);
+    stubDiffsByDirectionForRoute(_tds, today, diffsByRoute);
   }
 
   private JsonNode run() throws Exception {
@@ -152,7 +138,9 @@ public class StopForIdActionTest {
     Map<String, String> statuses = statuses(run());
 
     Map<String, String> expected = new HashMap<>();
-    expected.put("MTA NYCT_R1/0", "detour"); // first matching change (ADDED) wins over a later REMOVED
+    // Records current behavior, not a decided rule: the first matching change
+    // (ADDED) wins over a later REMOVED. Open question in OBANYC-4082.
+    expected.put("MTA NYCT_R1/0", "detour");
     expected.put("MTA NYCT_R1/1", null);     // only another stop changed
     expected.put("MTA NYCT_R2/0", "removed");
     // MTA NYCT_R2/1 does not serve the stop, so it is not listed
@@ -171,7 +159,7 @@ public class StopForIdActionTest {
 
   @Test
   public void noDiffsMeansNoStatus() throws Exception {
-    diffs.clear();
+    diffsByRoute.clear();
     Map<String, String> statuses = statuses(run());
     assertEquals(3, statuses.size());
     assertTrue(statuses.values().stream().allMatch(v -> v == null));

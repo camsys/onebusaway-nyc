@@ -41,7 +41,8 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
 
     private RealtimeService _realtimeService;
 
-    // Per-instance (the factory is created per search request): "routeId|yyyyMMdd" -> directionId -> diffs
+    // Lives as long as this factory, which is created per search request.
+    // "routeId|yyyyMMdd" -> directionId -> diffs
     private final Map<String, Map<String, List<TripModificationDiff>>> _diffsByDirectionByRouteAndDate = new HashMap<>();
 
     public SearchResultFactoryV2Impl(SearchService searchService, NycTransitDataService nycTransitDataService, RealtimeService realtimeService) {
@@ -178,10 +179,7 @@ public class SearchResultFactoryV2Impl extends SearchResultFactoryImpl {
 
     /**
      * Today's diffs for a route, grouped by the direction ID of their trip.
-     * The TDS does the route filter and grouping, so this is one remote call
-     * per route. Results are kept for the life of this factory, which is
-     * created per search request, so a route that shows up in several results
-     * of one search is fetched once. Nothing is kept across requests.
+     * Cached in {@link #_diffsByDirectionByRouteAndDate}.
      */
     private Map<String, List<TripModificationDiff>> getDiffsByDirection(String routeId) {
         if (routeId == null) return Collections.emptyMap();
