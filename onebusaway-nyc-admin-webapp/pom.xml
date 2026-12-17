@@ -143,6 +143,27 @@
 			<groupId>org.onebusaway</groupId>
 			<artifactId>onebusaway-transit-data-federation-builder</artifactId>
 			<version>${onebusaway.app-modules.version}</version>
+			<exclusions>
+				<!-- OBANYC-4342: the cli jar is a fat jar with old copies of jackson, log4j 1, jaxb,
+				     commons and the transformer itself. Which copy Tomcat loads depends on the jar
+				     folder read order, so it can change per task start. Admin only needs the
+				     transformer library (onebusaway-gtfs-transformer), not the command-line tool. -->
+				<exclusion>
+					<groupId>org.onebusaway</groupId>
+					<artifactId>onebusaway-gtfs-transformer-cli</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- OBANYC-4342: onebusaway-gtfs-transformer 1.3.113 (TransformFactory, property matches)
+		     needs org.onebusaway.collections.beans, which only exists from onebusaway-collections 1.2.0.
+		     The root pom manages 1.1.2, and admin only had the 1.2.8 classes through the cli fat jar
+		     excluded above. Admin-only override; the other webapps stay on 1.1.2. The one class 1.2.8
+		     drops (org.onebusaway.collections.PropertyPathExpression) is used only by siri-core's
+		     SiriLibrary, which nothing in admin calls. -->
+		<dependency>
+			<groupId>org.onebusaway</groupId>
+			<artifactId>onebusaway-collections</artifactId>
+			<version>1.2.8</version>
 		</dependency>
 		<dependency>
 			<groupId>org.onebusaway</groupId>
