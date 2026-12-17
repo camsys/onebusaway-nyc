@@ -39,8 +39,6 @@ public class SmsExceptionInterceptor extends AbstractInterceptor {
   public String intercept(ActionInvocation invocation) throws Exception {
     try {
       return invocation.invoke();
-    } catch (ServiceException e) {
-      throw e;
     } catch (Exception e) {
       String actionName = invocation.getProxy() != null ? invocation.getProxy().getActionName() : "unknown";
       _log.error("unexpected exception in SMS action " + actionName, e);
