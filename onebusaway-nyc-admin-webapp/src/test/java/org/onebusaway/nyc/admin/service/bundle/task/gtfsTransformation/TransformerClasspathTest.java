@@ -33,6 +33,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.onebusaway.collections.beans.PropertyPathExpression;
 import org.onebusaway.gtfs_transformer.GtfsTransformer;
+import org.slf4j.LoggerFactory;
 
 /**
  * Guards OBANYC-4342: admin must not ship the onebusaway-gtfs-transformer-cli fat jar, and the
@@ -113,5 +114,22 @@ public class TransformerClasspathTest {
 
   private static void write(File dir, String name, String content) throws IOException {
     Files.write(new File(dir, name).toPath(), content.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * slf4j-simple must stay excluded. With two SLF4J bindings, SLF4J picks whichever one Tomcat
+   * loads first, and slf4j-simple ignores log4j2.xml. The test classpath order is fixed, so the
+   * binding check alone would pass even with slf4j-simple present; the class check catches it.
+   */
+  @Test
+  public void slf4jBindsOnlyToLog4j2() {
+    try {
+      Class.forName("org.slf4j.impl.SimpleLoggerFactory");
+      fail("slf4j-simple is back on admin's classpath");
+    } catch (ClassNotFoundException expected) {
+      // expected: the exclusion on onebusaway-transit-data-federation-builder is in place
+    }
+    assertEquals("org.apache.logging.slf4j.Log4jLoggerFactory",
+        LoggerFactory.getILoggerFactory().getClass().getName());
   }
 }
