@@ -88,6 +88,16 @@
         <listener-class>org.springframework.web.context.request.RequestContextListener</listener-class>
     </listener>
     
+    <!-- Never let the container render a stack trace for failures outside the Struts action layer -->
+    <error-page>
+        <exception-type>java.lang.Throwable</exception-type>
+        <location>/WEB-INF/content/exception.jspx</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/WEB-INF/content/exception.jspx</location>
+    </error-page>
+
     <!-- Welcome file lists -->
     <welcome-file-list>
         <welcome-file>index.action</welcome-file>
