@@ -26,6 +26,7 @@ import org.onebusaway.realtime.api.EVehiclePhase;
 import org.onebusaway.realtime.api.TimepointPredictionRecord;
 import org.onebusaway.transit_data.model.VehicleStatusBean;
 import org.onebusaway.transit_data.model.realtime.VehicleLocationRecordBean;
+import org.onebusaway.transit_data.model.trips.CancelledTripBean;
 import org.onebusaway.transit_data.model.trips.TripBean;
 import org.onebusaway.transit_data.model.trips.TripStatusBean;
 import org.onebusaway.transit_data_federation.services.blocks.BlockCalendarService;
@@ -37,6 +38,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 import static org.onebusaway.nyc.gtfsrt.util.GtfsRealtimeLibrary.*;
@@ -106,10 +110,22 @@ public class  TripUpdateFeedBuilderImpl implements TripUpdateFeedBuilder {
     }
 
     @Override
-    public GtfsRealtime.TripUpdate.Builder makeCanceledTrip(TripBean trip) {
-        TripStatusBean empty = new TripStatusBean();
-        empty.setServiceDate(System.currentTimeMillis());
-        return GtfsRealtimeLibrary.makeCanceledTrip(trip, empty);
+    public GtfsRealtime.TripUpdate.Builder makeCanceledTrip(TripBean trip, CancelledTripBean cancelled) {
+        TripStatusBean status = new TripStatusBean();
+        status.setServiceDate(serviceDateOf(cancelled));
+        return GtfsRealtimeLibrary.makeCanceledTrip(trip, status);
+    }
+
+    /** The bean's yyyy-MM-dd service date as epoch ms at local midnight; now if it is missing or does not parse. */
+    private static long serviceDateOf(CancelledTripBean cancelled) {
+        if (cancelled.getServiceDate() != null) {
+            try {
+                return LocalDate.parse(cancelled.getServiceDate()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            } catch (DateTimeParseException e) {
+                // use now
+            }
+        }
+        return System.currentTimeMillis();
     }
 
     // see appmods GtfsRealtimeTripLibrary:870
