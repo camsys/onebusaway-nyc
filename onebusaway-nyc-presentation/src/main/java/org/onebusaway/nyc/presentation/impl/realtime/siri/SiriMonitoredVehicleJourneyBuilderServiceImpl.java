@@ -18,6 +18,7 @@ package org.onebusaway.nyc.presentation.impl.realtime.siri;
 
 import org.apache.commons.lang.StringUtils;
 import org.onebusaway.gtfs.model.AgencyAndId;
+import org.onebusaway.nyc.presentation.impl.realtime.SkippedStopSupport;
 import org.onebusaway.nyc.presentation.impl.AgencySupportLibrary;
 import org.onebusaway.nyc.presentation.impl.realtime.SiriSupportPredictionTimepointRecord;
 import org.onebusaway.nyc.presentation.impl.realtime.siri.builder.SiriMonitoredVehicleJourneyBuilder;
@@ -154,7 +155,8 @@ public class SiriMonitoredVehicleJourneyBuilderServiceImpl implements SiriMonito
 
         // Get Next Upcoming Stop if one is not provided
         if(monitoredCallStopBean == null) {
-            monitoredCallStopBean = currentlyActiveTripOnBlock.getNextStop();
+            monitoredCallStopBean = SkippedStopSupport.nextServedStop(currentlyActiveTripOnBlock,
+                    tripOnBlock.getId(), blockTrips, stopIdToPredictionRecordMap);
         }
 
         siriMonitoredVehicleJourneyBuilder.setLineRef(getLineRef(tripOnBlock));
