@@ -70,6 +70,13 @@ public class QueuePredictionIntegrationServiceImpl extends
 	@Autowired
 	private ConfigurationService _configurationService;
 
+	private PredictionCancelledTripsSource _cancelledTripsSource;
+
+	@Autowired(required = false)
+	public void setCancelledTripsSource(PredictionCancelledTripsSource source) {
+		_cancelledTripsSource = source;
+	}
+
 
 	private Cache<String, Map<String, TimepointPredictionRecord>> _predictionsByStopIdCache = null;
 	private Cache<String, Collection<TimepointPredictionRecord>> _predictionsCache = null;
@@ -150,6 +157,14 @@ public class QueuePredictionIntegrationServiceImpl extends
 			return;
 		}
 
+		// a FULL_DATASET message is the engine's cancelled-trip set, not predictions
+		if (PredictionCancelledTripsSource.isCancellationMessage(message)) {
+			if (_cancelledTripsSource != null) {
+				_cancelledTripsSource.update(message, System.currentTimeMillis());
+			}
+			return;
+		}
+
 		String tripId = null;
 		String vehicleId = null;
 		Map<String, Long> stopTimeMap = new HashMap<String, Long>();
@@ -172,8 +187,13 @@ public class QueuePredictionIntegrationServiceImpl extends
 				TimepointPredictionRecord tpr = new TimepointPredictionRecord();
 				// this validates the Agency_StopID convention
 				tpr.setTimepointId(AgencyAndIdLibrary.convertFromString(stu.getStopId()));
-				tpr.setTimepointPredictedArrivalTime(stu.getArrival().getTime());
-				tpr.setTimepointPredictedDepartureTime(stu.getDeparture().getTime());
+				if (stu.getScheduleRelationship() == StopTimeUpdate.ScheduleRelationship.SKIPPED) {
+					// leave the record's times at -1 ("unknown"): the unset protobuf fields would read as 0, a 1970 time
+					tpr.setScheduleRealtionship(TimepointPredictionRecord.ScheduleRelationship.SKIPPED.getValue());
+				} else {
+					tpr.setTimepointPredictedArrivalTime(stu.getArrival().getTime());
+					tpr.setTimepointPredictedDepartureTime(stu.getDeparture().getTime());
+				}
 				tpr.setStopSequence(stu.getStopSequence()); // gtfs stop sequence
 				Long scheduledTime = stopTimeMap.get(stu.getStopId());
 
