@@ -37,6 +37,8 @@ import org.onebusaway.nyc.webapp.actions.api.siri.impl.ServiceAlertsHelperV2;
 import org.onebusaway.nyc.webapp.actions.api.siri.impl.SiriSupportV2;
 import org.onebusaway.nyc.webapp.actions.api.siri.impl.SiriSupportV2.Filters;
 import org.onebusaway.nyc.webapp.actions.api.siri.model.DetailLevel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import uk.org.siri.siri_2.ErrorDescriptionStructure;
 import uk.org.siri.siri_2.MonitoredStopVisitStructure;
@@ -51,6 +53,8 @@ public class StopMonitoringV2Action extends MonitoringActionBase
 		implements ServletRequestAware, ServletResponseAware {
 
 	private static final long serialVersionUID = 1L;
+
+	private static final Logger _log = LoggerFactory.getLogger(StopMonitoringV2Action.class);
 
 	private Siri _response;
 
@@ -251,7 +255,10 @@ public class StopMonitoringV2Action extends MonitoringActionBase
 				return _realtimeService.getSiriJsonSerializer().getJson(_response, callback);
 			}
 		} catch (Exception e) {
-			return e.getMessage();
+			_log.error("Could not write the SIRI response", e);
+			this._servletResponse.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			this._servletResponse.setContentType("text/plain");
+			return "Could not write the SIRI response";
 		}
 	}
 
