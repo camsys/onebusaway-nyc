@@ -18,13 +18,17 @@ package org.onebusaway.nyc.report_archive.impl;
 
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.isA;
 
+import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.servlet.ServletContext;
 
@@ -35,6 +39,7 @@ import org.mockito.MockitoAnnotations;
 import org.onebusaway.nyc.report_archive.event.SNSApplicationEventData;
 import org.onebusaway.nyc.report_archive.event.handlers.SNSApplicationEventPublisher;
 import org.onebusaway.nyc.report.model.CcLocationReportRecord;
+import org.slf4j.Logger;
 
 /**
  * Tests {@link EmergencyStatusNotificationServiceImpl}
@@ -215,6 +220,29 @@ public class EmergencyStatusNotificationServiceImplTest {
 		
 		verify(snsEventPublisher, times(0)).setData(isA(SNSApplicationEventData.class));
 		verify(snsEventPublisher, times(0)).run();
+	}
+
+	/** The SNS credentials are an AWS key ID and secret key, so neither may reach the log. */
+	@Test
+	public void testCredentialsAreNotLogged() throws Exception {
+		Logger mockLog = mock(Logger.class);
+		Field logField = EmergencyStatusNotificationServiceImpl.class.getDeclaredField("log");
+		logField.setAccessible(true);
+		Object originalLog = logField.get(null);
+		logField.set(null, mockLog);
+		try {
+			service.setServletContext(servletContext);
+		} finally {
+			logField.set(null, originalLog);
+		}
+
+		String logged = mockingDetails(mockLog).getInvocations().stream()
+				.map(invocation -> Arrays.deepToString(invocation.getArguments()))
+				.collect(Collectors.joining());
+		assertTrue("Expecting the password line to be logged", logged.contains("sns.password"));
+		assertTrue("Expecting credentials to be redacted", logged.contains("[REDACTED]"));
+		assertFalse("SNS secret key was logged", logged.contains("testPassword"));
+		assertFalse("SNS key ID was logged", logged.contains("testUser"));
 	}
 
 }

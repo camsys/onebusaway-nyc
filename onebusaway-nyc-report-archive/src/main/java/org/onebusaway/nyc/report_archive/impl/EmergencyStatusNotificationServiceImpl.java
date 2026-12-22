@@ -107,6 +107,16 @@ public class EmergencyStatusNotificationServiceImpl implements EmergencyStatusNo
 		return eventData;
 	}
 	
+	/**
+	 * Describes a credential for logging without revealing it.
+	 *
+	 * @param value the credential, may be null or blank
+	 * @return "[REDACTED]" if a value is set, otherwise "not set"
+	 */
+	private static String describeCredential(String value) {
+		return StringUtils.isNotBlank(value) ? "[REDACTED]" : "not set";
+	}
+
 	@Override
 	public void setServletContext(ServletContext servletContext) {
 		if(servletContext != null) {
@@ -120,10 +130,11 @@ public class EmergencyStatusNotificationServiceImpl implements EmergencyStatusNo
 			}
 			
 			String user = servletContext.getInitParameter("sns.user");
-			log.info("Servlet context provided sns.user : {}", user);
+			// sns.user and sns.password are an AWS key ID and secret key: log only whether they are set
+			log.info("Servlet context provided sns.user : {}", describeCredential(user));
 			
 			String password = servletContext.getInitParameter("sns.password");
-			log.info("Servlet context provided sns.password : {}", password);
+			log.info("Servlet context provided sns.password : {}", describeCredential(password));
 			
 			if(StringUtils.isNotBlank(user) && StringUtils.isNotBlank(password)) {
 				snsClient = new AmazonSNSClient(new BasicAWSCredentials(user, password));
