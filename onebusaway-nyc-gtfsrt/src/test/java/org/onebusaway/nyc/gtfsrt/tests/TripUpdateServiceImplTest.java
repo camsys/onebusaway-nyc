@@ -163,6 +163,36 @@ public class TripUpdateServiceImplTest {
     assertTrue("timestamp in seconds", tu.getTimestamp() > 1_600_000_000L && tu.getTimestamp() < 10_000_000_000L);
   }
 
+  @Test
+  public void testSkippedStop() {
+    service.setFeedBuilder(new TripUpdateFeedBuilderImpl());
+    VehicleStatusBean vsb = vehicleStatus("1_vehicle", "1_block", 0);
+    vsb.setPhase("IN_PROGRESS");
+    BlockInstanceBean block = blockInstance(blockTripRoute("1_trip0", "1_route0"));
+    when(tds.getAllVehiclesForAgency("agency", 0)).thenReturn(UnitTestSupport.listBean(vsb));
+    when(tds.getBlockInstance("1_block", 0)).thenReturn(block);
+    when(tds.getPredictionRecordsForVehicleAndTrip("1_vehicle", "1_trip0"))
+            .thenReturn(Arrays.asList(tpr("stop0", 0, 60000), skippedTpr("stop1", 1), tpr("stop2", 2, 120000)));
+    List<FeedEntity.Builder> entities = service.getEntities(0);
+    assertEquals(1, entities.size());
+    List<TripUpdate.StopTimeUpdate> stus = entities.get(0).getTripUpdate().getStopTimeUpdateList();
+    assertEquals(3, stus.size());
+
+    assertEquals("stop0", stus.get(0).getStopId());
+    assertFalse("a served stop sets no schedule relationship", stus.get(0).hasScheduleRelationship());
+    assertEquals(60, stus.get(0).getArrival().getTime());
+
+    assertEquals("stop1", stus.get(1).getStopId());
+    assertEquals(1, stus.get(1).getStopSequence());
+    assertEquals(TripUpdate.StopTimeUpdate.ScheduleRelationship.SKIPPED, stus.get(1).getScheduleRelationship());
+    assertFalse("no arrival on a skipped stop", stus.get(1).hasArrival());
+    assertFalse("no departure on a skipped stop", stus.get(1).hasDeparture());
+
+    assertEquals("stop2", stus.get(2).getStopId());
+    assertFalse(stus.get(2).hasScheduleRelationship());
+    assertEquals(120, stus.get(2).getArrival().getTime());
+  }
+
   private BlockTripBean blockTrip(String tripId) {
     BlockTripBean btb = new BlockTripBean();
     btb.setTrip(new TripBean());
@@ -204,6 +234,15 @@ public class TripUpdateServiceImplTest {
     tpr.setTimepointId(new AgencyAndId("agency", stop));
     tpr.setTimepointPredictedArrivalTime(time);
     tpr.setTimepointScheduledTime(time);
+    return tpr;
+  }
+
+  /** A skipped stop as the TDS stores it: marked skipped, predicted times left unset. */
+  private TimepointPredictionRecord skippedTpr(String stop, int sequence) {
+    TimepointPredictionRecord tpr = new TimepointPredictionRecord();
+    tpr.setStopSequence(sequence);
+    tpr.setTimepointId(new AgencyAndId("agency", stop));
+    tpr.setScheduleRealtionship(TimepointPredictionRecord.ScheduleRelationship.SKIPPED.getValue());
     return tpr;
   }
 

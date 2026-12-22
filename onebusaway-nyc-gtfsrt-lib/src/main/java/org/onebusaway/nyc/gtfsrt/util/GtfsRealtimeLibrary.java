@@ -97,8 +97,13 @@ public class GtfsRealtimeLibrary {
     public static TripUpdate.StopTimeUpdate.Builder makeStopTimeUpdate(TimepointPredictionRecord tpr) {
         TripUpdate.StopTimeUpdate.Builder builder = TripUpdate.StopTimeUpdate.newBuilder();
         builder.setStopId(tpr.getTimepointId().getId());
-        builder.setArrival(makeStopTimeEvent(tpr.getTimepointPredictedArrivalTime()/1000));
-        builder.setDeparture(makeStopTimeEvent(tpr.getTimepointPredictedDepartureTime()/1000)); // TODO: different?
+        if (tpr.isSkipped()) {
+            // a skipped stop has no predicted times
+            builder.setScheduleRelationship(TripUpdate.StopTimeUpdate.ScheduleRelationship.SKIPPED);
+        } else {
+            builder.setArrival(makeStopTimeEvent(tpr.getTimepointPredictedArrivalTime()/1000));
+            builder.setDeparture(makeStopTimeEvent(tpr.getTimepointPredictedDepartureTime()/1000)); // TODO: different?
+        }
         if (tpr.getStopSequence() >= 0)
             builder.setStopSequence(tpr.getStopSequence());
         return builder;
