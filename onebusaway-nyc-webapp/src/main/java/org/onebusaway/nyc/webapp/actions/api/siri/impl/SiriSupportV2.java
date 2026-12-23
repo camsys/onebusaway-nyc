@@ -818,12 +818,17 @@ public final class SiriSupportV2 {
 			for (BlockStopTimeBean stopTime : blockTrip.getBlockStopTimes()) {
 				int visitNumber = getVisitNumber(visitNumberForStopMap, stopTime.getStopTime().getStop());
 
+				boolean passed = false;
+
 				// block trip stops away--on this trip, only after we've passed
 				// the stop,
 				// on future trips, count always.
 				if (arrivalDepartureTrip.getId().equals(blockTrip.getTrip().getId())) {
 					if (stopTime.getDistanceAlongBlock() >= distanceOfVehicleAlongBlock) {
 						blockTripStopsAfterTheVehicle++;
+					} else if (isCancelled) {
+						// a cancelled trip is still listed, at its scheduled time, once that time has passed
+						passed = true;
 					} else {
 						// bus has passed this stop already--no need to go
 						// further
@@ -849,7 +854,7 @@ public final class SiriSupportV2 {
 								stopTime.getDistanceAlongBlock() - blockTrip.getDistanceAlongBlock(),
 								stopTime.getDistanceAlongBlock() - distanceOfVehicleAlongBlock,
 								visitNumber,
-								blockTripStopsAfterTheVehicle - 1,
+								Math.max(blockTripStopsAfterTheVehicle - 1, 0),
 								stopLevelPredictions.get(stopPredictionKey),
 								detailLevel,
 								tripStatus.getVehicleId(),
@@ -861,9 +866,16 @@ public final class SiriSupportV2 {
 
 					}
 
-					// we found our monitored call--stop
-					return;
+					// we found our monitored call--stop, unless a loop trip still has a later visit to this stop
+					if (!passed) {
+						return;
+					}
 				}
+			}
+
+			// never take the call from a later trip on the block
+			if (isCancelled) {
+				return;
 			}
 		}
 	}

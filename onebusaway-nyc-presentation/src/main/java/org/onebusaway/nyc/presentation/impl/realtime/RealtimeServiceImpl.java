@@ -228,9 +228,12 @@ public class RealtimeServiceImpl implements RealtimeService {
       TripStatusBean statusBeanForCurrentTrip = adBean.getTripStatus();
       TripBean tripBeanForAd = adBean.getTrip();
 
-      final boolean isCancelled = adBean.getStatus() != null &&
-                                  adBean.getStatus().equals(TransitDataConstants.STATUS_CANCELED) &&
-                                  showCancelledTrips;
+      final boolean isCancelled = TransitDataConstants.STATUS_CANCELED.equals(adBean.getStatus());
+
+      // the filters below keep a cancelled trip when a bus is in service on it or on the trip before it
+      if (isCancelled && !showCancelledTrips) {
+        continue;
+      }
 
       final RouteBean routeBean = tripBeanForAd.getRoute();
 
@@ -257,7 +260,9 @@ public class RealtimeServiceImpl implements RealtimeService {
 
       MonitoredStopVisitStructure stopVisit = new MonitoredStopVisitStructure();
 
-      stopVisit.setRecordedAtTime(new Date(statusBeanForCurrentTrip.getLastUpdateTime()));
+      // a trip without a vehicle has no update time
+      long lastUpdateTime = statusBeanForCurrentTrip.getLastUpdateTime();
+      stopVisit.setRecordedAtTime(new Date(lastUpdateTime > 0 ? lastUpdateTime : currentTime));
 
       Set<VehicleFeature> vehicleFeatures = statusBeanForCurrentTrip.getVehicleFeatures();
 
@@ -273,7 +278,11 @@ public class RealtimeServiceImpl implements RealtimeService {
         SkippedStopSupport.removeSkippedOnwardCalls(monitoredVehicleJourney);
       }
 
-      if(showCancelledTrips && isCancelled){
+      if (isCancelled) {
+        // no monitored call, for example when the bus has passed this stop or is on detour
+        if (monitoredVehicleJourney.getMonitoredCall() == null) {
+          continue;
+        }
         monitoredVehicleJourney.getMonitoredCall().setArrivalStatus(ProgressStatusEnumeration.CANCELLED);
         monitoredVehicleJourney.getMonitoredCall().setDepartureStatus(ProgressStatusEnumeration.CANCELLED);
 
@@ -347,6 +356,10 @@ public class RealtimeServiceImpl implements RealtimeService {
   @Override
   public boolean getVehiclesInServiceForStopAndRoute(String stopId, String routeId, long currentTime) {
 	  for (ArrivalAndDepartureBean adBean : getArrivalsAndDeparturesForStop(stopId, currentTime)) {
+		  if (TransitDataConstants.STATUS_CANCELED.equals(adBean.getStatus())) {
+			  continue;
+		  }
+
 		  TripStatusBean statusBean = adBean.getTripStatus();
 		  if(!_presentationService.include(statusBean) ||
                   !_presentationService.include(adBean, statusBean))

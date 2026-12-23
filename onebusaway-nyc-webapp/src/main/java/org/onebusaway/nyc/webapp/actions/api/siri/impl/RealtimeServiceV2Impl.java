@@ -290,8 +290,12 @@ public class RealtimeServiceV2Impl implements RealtimeServiceV2 {
 			TripBean tripBeanForAd = adBean.getTrip();
 			final RouteBean routeBean = tripBeanForAd.getRoute();
 
-			final boolean isCancelled = adBean.getStatus() != null &&
-					adBean.getStatus().equals(TransitDataConstants.STATUS_CANCELED) && showCancelledTrips;
+			final boolean isCancelled = TransitDataConstants.STATUS_CANCELED.equals(adBean.getStatus());
+
+			// the filters below keep a cancelled trip when a bus is in service on it or on the trip before it
+			if (isCancelled && !showCancelledTrips) {
+				continue;
+			}
 
 			if (statusBeanForCurrentTrip == null)
 				continue;
@@ -307,9 +311,10 @@ public class RealtimeServiceV2Impl implements RealtimeServiceV2 {
 			}
 
 			MonitoredStopVisitStructure stopVisit = new MonitoredStopVisitStructure();
+			// a trip without a vehicle has no update time
+			long lastUpdateTime = statusBeanForCurrentTrip.getLastUpdateTime();
 			stopVisit.setRecordedAtTime(DateUtil
-					.toXmlGregorianCalendar(statusBeanForCurrentTrip
-							.getLastUpdateTime()));
+					.toXmlGregorianCalendar(lastUpdateTime > 0 ? lastUpdateTime : currentTime));
 			
 			MonitoredVehicleJourneyStructure mvjourney = new MonitoredVehicleJourneyStructure();
 			stopVisit.setMonitoredVehicleJourney(mvjourney);
@@ -389,14 +394,17 @@ public class RealtimeServiceV2Impl implements RealtimeServiceV2 {
 							.getVehicleRef().getValue(), stopVisit);
 				}
 			}
-			if(showCancelledTrips && isCancelled) {
+			if (isCancelled) {
 				stopVisit.getMonitoredVehicleJourney().setVehicleStatus(VehicleStatusEnumeration.CANCELLED);
 			}
 			output.add(stopVisit);
 			
-			visitCount++;
-			visitCountForThisLine++;
-			visitCountByLine.put(thisRouteId, visitCountForThisLine);
+			// cancelled visits do not use up the visit limits
+			if (!isCancelled) {
+				visitCount++;
+				visitCountForThisLine++;
+				visitCountByLine.put(thisRouteId, visitCountForThisLine);
+			}
 		}
 
 		Collections.sort(output, new Comparator<MonitoredStopVisitStructure>() {
@@ -602,6 +610,10 @@ public class RealtimeServiceV2Impl implements RealtimeServiceV2 {
 			String routeId, long currentTime) {
 		for (ArrivalAndDepartureBean adBean : getArrivalsAndDeparturesForStop(
 				stopId, currentTime)) {
+			if (TransitDataConstants.STATUS_CANCELED.equals(adBean.getStatus())) {
+				continue;
+			}
+
 			TripStatusBean statusBean = adBean.getTripStatus();
 			if (!_presentationService.include(statusBean)
 					|| !_presentationService.include(adBean, statusBean))
