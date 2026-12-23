@@ -42,6 +42,8 @@ import org.onebusaway.nyc.webapp.actions.OneBusAwayNYCActionSupport;
 import org.onebusaway.transit_data.model.StopBean;
 import org.onebusaway.util.AgencyAndIdLibrary;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -52,6 +54,8 @@ public class StopMonitoringAction extends OneBusAwayNYCActionSupport
   implements ServletRequestAware, ServletResponseAware {
 
   private static final long serialVersionUID = 1L;
+
+  private static final Logger _log = LoggerFactory.getLogger(StopMonitoringAction.class);
   
   private static final String PREV_TRIP = "prevTrip";
 
@@ -259,7 +263,8 @@ public class StopMonitoringAction extends OneBusAwayNYCActionSupport
     		  StringUtils.isBlank(visit.getMonitoredVehicleJourney().getVehicleRef().getValue()))){
     	  continue;
       }
-      else{
+      // one visit per vehicle, not counting cancelled ones: the same bus can also serve this stop on another trip
+      else if (!isCancelled(journey)) {
     	  String visitKey = visit.getMonitoredVehicleJourney().getVehicleRef().getValue();
     	  if(visitsMap.containsKey(visit.getMonitoredVehicleJourney().getVehicleRef().getValue())){
     		  if(visit.getMonitoredVehicleJourney().getProgressStatus() == null){
@@ -275,9 +280,12 @@ public class StopMonitoringAction extends OneBusAwayNYCActionSupport
       
       filteredVisits.add(visit);
 
-      visitCount++;       
-      visitCountForThisLine++;
-      visitCountByLine.put(thisRouteId, visitCountForThisLine);
+      // cancelled visits do not use up the visit limits
+      if (!isCancelled(journey)) {
+        visitCount++;
+        visitCountForThisLine++;
+        visitCountByLine.put(thisRouteId, visitCountForThisLine);
+      }
     }
     visits = filteredVisits;
     
@@ -298,6 +306,11 @@ public class StopMonitoringAction extends OneBusAwayNYCActionSupport
     return null;
   }
   
+  private static boolean isCancelled(MonitoredVehicleJourneyStructure journey) {
+    return journey.getMonitoredCall() != null
+        && journey.getMonitoredCall().getArrivalStatus() == ProgressStatusEnumeration.CANCELLED;
+  }
+
   private boolean isValidRoute(AgencyAndId routeId) {
     if (routeId != null && routeId.hasValues() && this._nycTransitDataService.getRouteForId(routeId.toString()) != null) {
       return true;
@@ -372,7 +385,10 @@ public class StopMonitoringAction extends OneBusAwayNYCActionSupport
         return _realtimeService.getSiriJsonSerializer().getJson(_response, callback);
       }
     } catch(Exception e) {
-      return e.getMessage();
+      _log.error("Could not write the SIRI response", e);
+      this._servletResponse.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+      this._servletResponse.setContentType("text/plain");
+      return "Could not write the SIRI response";
     }
   }
 

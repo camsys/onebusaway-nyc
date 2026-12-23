@@ -162,7 +162,7 @@ public class SiriMonitoredVehicleJourneyBuilderServiceImpl implements SiriMonito
         siriMonitoredVehicleJourneyBuilder.setPublishedLineName(getRouteShortName(tripOnBlock));
         siriMonitoredVehicleJourneyBuilder.setJourneyPatternRef(getShapeId(tripOnBlock));
         siriMonitoredVehicleJourneyBuilder.setDestinationName(getHeadsign(tripOnBlock));
-        siriMonitoredVehicleJourneyBuilder.setVehicleRef(getVehicleRef(currentlyActiveTripOnBlock));
+        siriMonitoredVehicleJourneyBuilder.setVehicleRef(getVehicleRef(currentlyActiveTripOnBlock, tripOnBlock));
         siriMonitoredVehicleJourneyBuilder.setMonitored(currentlyActiveTripOnBlock.isPredicted());
         siriMonitoredVehicleJourneyBuilder.setBearing((float) currentlyActiveTripOnBlock.getOrientation());
 
@@ -281,10 +281,23 @@ public class SiriMonitoredVehicleJourneyBuilderServiceImpl implements SiriMonito
         return headsign;
     }
 
-    private VehicleRefStructure getVehicleRef(TripStatusBean currentVehicleTripStatus){
+    private VehicleRefStructure getVehicleRef(TripStatusBean currentVehicleTripStatus, TripBean framedJourneyTripBean) {
         VehicleRefStructure vehicleRef = new VehicleRefStructure();
-        vehicleRef.setValue(currentVehicleTripStatus.getVehicleId());
+        if (currentVehicleTripStatus.getVehicleId() == null && !currentVehicleTripStatus.isPredicted()) {
+            vehicleRef.setValue(placeholderVehicleId(framedJourneyTripBean));
+        } else {
+            vehicleRef.setValue(currentVehicleTripStatus.getVehicleId());
+        }
         return vehicleRef;
+    }
+
+    /**
+     * A stand-in id, unique to the trip, for a trip with no vehicle, since XML cannot be written with an empty
+     * VehicleRef. SiriSupportV2 builds the same id.
+     */
+    private static String placeholderVehicleId(TripBean trip) {
+        String key = trip.getId() + trip.getBlockId() + trip.getDirectionId();
+        return AgencySupportLibrary.getAgencyForId(trip.getId()) + "_" + key.hashCode();
     }
 
     private ProgressRateEnumeration getProgressRateForPhaseAndStatus(String status, String phase) {
