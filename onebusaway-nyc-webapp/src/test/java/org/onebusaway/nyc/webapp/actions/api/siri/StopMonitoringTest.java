@@ -17,15 +17,14 @@ package org.onebusaway.nyc.webapp.actions.api.siri;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Matchers.any;
+import static org.mockito.Matchers.anyDouble;
+import static org.mockito.Matchers.anyInt;
+import static org.mockito.Matchers.anyLong;
+import static org.mockito.Matchers.anyString;
+import static org.mockito.Matchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -109,7 +108,7 @@ public class StopMonitoringTest {
     tds = mock(NycTransitDataService.class);
     when(tds.getBlockInstance(eq("BLOCK"), anyLong())).thenReturn(block);
     when(tds.stopHasRevenueServiceOnRoute(any(), any(), any(), any())).thenReturn(true);
-    when(tds.getStop(anyString())).thenAnswer(i -> stop(i.getArgument(0)));
+    when(tds.getStop(anyString())).thenAnswer(i -> stop((String) i.getArguments()[0]));
     when(tds.getServiceAlerts(any())).thenReturn(new ListBean<>(new ArrayList<>(), false));
 
     predictions = mock(PredictionsSupportService.class);
@@ -121,7 +120,7 @@ public class StopMonitoringTest {
     when(presentation.getPresentableDistance(anyDouble(), anyInt())).thenReturn("near");
     // the real filters keep a bus in service on the trip or on the trip before it, and drop a trip with no bus
     when(presentation.include(any(TripStatusBean.class)))
-        .thenAnswer(i -> ((TripStatusBean) i.getArgument(0)).getVehicleId() != null);
+        .thenAnswer(i -> ((TripStatusBean) i.getArguments()[0]).getVehicleId() != null);
     when(presentation.include(any(ArrivalAndDepartureBean.class), any(TripStatusBean.class))).thenReturn(true);
   }
 
@@ -201,7 +200,7 @@ public class StopMonitoringTest {
       assertFalse(visit.get("MonitoredVehicleJourney").get("Monitored").asBoolean());
       vehicleByTrip.put(tripId(visit), visit.get("MonitoredVehicleJourney").get("VehicleRef").asText());
     }
-    assertNotEquals(vehicleByTrip.get(first.getId()), vehicleByTrip.get(second.getId()));
+    assertFalse(vehicleByTrip.get(first.getId()).equals(vehicleByTrip.get(second.getId())));
     for (MonitoredStopVisitStructure visit : v2) {
       assertEquals("v1 and v2 use the same placeholder", vehicleByTrip.get(tripId(visit)),
           visit.getMonitoredVehicleJourney().getVehicleRef().getValue());
