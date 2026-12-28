@@ -43,7 +43,8 @@ public class SiriXmlSerializer {
   
   public SiriXmlSerializer() {
     try {
-      context = JAXBContext.newInstance(uk.org.siri.siri.Siri.class, SiriExtensionWrapper.class, SiriDistanceExtension.class);
+      context = JAXBContext.newInstance(uk.org.siri.siri.Siri.class, SiriExtensionWrapper.class, SiriDistanceExtension.class,
+          SiriTripDetourStatusExtension.class);
     } catch(Exception e) {
       // discard
     }
@@ -74,6 +75,8 @@ public class SiriXmlSerializer {
 
     outputAsString = outputAsString.replaceAll("<siriExtensionWrapper>", "");
     outputAsString = outputAsString.replaceAll("</siriExtensionWrapper>", "");
+    outputAsString = outputAsString.replaceAll("<siriTripDetourStatusExtension>", "");
+    outputAsString = outputAsString.replaceAll("</siriTripDetourStatusExtension>", "");
 
     return outputAsString;
   }

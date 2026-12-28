@@ -31,9 +31,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -51,11 +53,16 @@ import org.onebusaway.nyc.presentation.impl.realtime.siri.SiriMonitoredVehicleJo
 import org.onebusaway.nyc.presentation.service.realtime.PresentationService;
 import org.onebusaway.nyc.presentation.service.realtime.siri.SiriMonitoredVehicleJourneyBuilderService;
 import org.onebusaway.nyc.presentation.service.realtime.siri.SiriOnwardCallsBuilderService;
+import org.onebusaway.nyc.siri.support.SiriJsonSerializer;
 import org.onebusaway.nyc.siri.support.SiriTripDetourStatusExtension;
+import org.onebusaway.nyc.siri.support.SiriXmlSerializer;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
 import org.onebusaway.transit_data.model.AgencyBean;
+import org.onebusaway.transit_data.model.ArrivalAndDepartureBean;
+import org.onebusaway.transit_data.model.ArrivalsAndDeparturesQueryBean;
 import org.onebusaway.transit_data.model.RouteBean;
 import org.onebusaway.transit_data.model.StopBean;
+import org.onebusaway.transit_data.model.StopWithArrivalsAndDeparturesBean;
 import org.onebusaway.transit_data.model.blocks.BlockConfigurationBean;
 import org.onebusaway.transit_data.model.blocks.BlockInstanceBean;
 import org.onebusaway.transit_data.model.blocks.BlockStopTimeBean;
@@ -69,7 +76,13 @@ import org.onebusaway.transit_data.model.trips.TripDetailsBean;
 import org.onebusaway.transit_data.model.trips.TripForVehicleQueryBean;
 import org.onebusaway.transit_data.model.trips.TripStatusBean;
 
+import uk.org.siri.siri.MonitoredStopVisitStructure;
+import uk.org.siri.siri.MonitoredVehicleJourneyStructure;
+import uk.org.siri.siri.ServiceDelivery;
+import uk.org.siri.siri.Siri;
+import uk.org.siri.siri.StopMonitoringDeliveryStructure;
 import uk.org.siri.siri.VehicleActivityStructure;
+import uk.org.siri.siri.VehicleMonitoringDeliveryStructure;
 
 /**
  * Pins how the SIRI builders use a trip's modification diff: the stop change
@@ -267,6 +280,113 @@ public class TripModificationSiriTest {
     assertTrue(ext.isDetour());
     verify(_tds, times(1)).getTripModificationDiffStopChangesOnly(any(AgencyAndId.class), anyString());
     verifyNoFullDiffFetch();
+  }
+
+  // ---- trip-level detour extension on stop visits ----
+
+  private static final long ARRIVAL_SERVICE_DATE = 1766000000000L;
+
+  private List<MonitoredStopVisitStructure> stopVisits(String... arrivingTripIds) {
+    TripBean currentTrip = trip();
+    List<ArrivalAndDepartureBean> arrivals = new ArrayList<>();
+    for (String tripId : arrivingTripIds) {
+      TripBean arrivingTrip = trip();
+      arrivingTrip.setId(tripId);
+      StopBean stop = new StopBean();
+      stop.setId("1");
+      ArrivalAndDepartureBean arrival = new ArrivalAndDepartureBean();
+      arrival.setTrip(arrivingTrip);
+      arrival.setTripStatus(status(currentTrip));
+      arrival.setStop(stop);
+      arrival.setServiceDate(ARRIVAL_SERVICE_DATE);
+      arrivals.add(arrival);
+    }
+    StopWithArrivalsAndDeparturesBean stopWithArrivals = new StopWithArrivalsAndDeparturesBean(
+        new StopBean(), arrivals, new ArrayList<>(), new ArrayList<>());
+    when(_tds.getStopWithArrivalsAndDepartures(anyString(), any(ArrivalsAndDeparturesQueryBean.class)))
+        .thenReturn(stopWithArrivals);
+    when(_tds.stopHasRevenueServiceOnRoute(any(), any(), any(), any()))
+        .thenReturn(true);
+
+    PresentationService presentation = mock(PresentationService.class);
+    when(presentation.include(any(TripStatusBean.class))).thenReturn(true);
+    when(presentation.include(any(ArrivalAndDepartureBean.class), any(TripStatusBean.class)))
+        .thenReturn(true);
+
+    SiriMonitoredVehicleJourneyBuilderService builder =
+        mock(SiriMonitoredVehicleJourneyBuilderService.class);
+    when(builder.makeMonitoredVehicleJourneyStructure(any(), any(), any(), any(), any(), anyInt(),
+        anyLong(), anyBoolean(), anyBoolean(), anyBoolean(), any()))
+        .thenReturn(new MonitoredVehicleJourneyStructure());
+
+    RealtimeServiceImpl realtime = new RealtimeServiceImpl();
+    realtime.setPresentationService(presentation);
+    setField(realtime, "_nycTransitDataService", _tds);
+    setField(realtime, "_siriMvjBuilderService", builder);
+
+    // showCancelledTrips skips the skipped-stop filtering, which needs a real journey
+    return realtime.getMonitoredStopVisitsForStop("MTA_1", 0, System.currentTimeMillis(),
+        false, false, true);
+  }
+
+  @Test
+  public void stopVisitDetourDescribesTheArrivingTripNotTheCurrentOne() {
+    String detouredTripId = "MTA NYCT_NEXT_TRIP";
+    String serviceDate = new SimpleDateFormat("yyyyMMdd").format(new Date(ARRIVAL_SERVICE_DATE));
+    when(_tds.getTripModificationDiffStopChangesOnly(
+        AgencyAndId.convertFromString(detouredTripId), serviceDate)).thenReturn(diff(null));
+
+    // the bus is on TRIP_ID in both cases
+    assertNull(stopVisits(TRIP_ID).get(0).getExtensions());
+    SiriTripDetourStatusExtension ext = (SiriTripDetourStatusExtension)
+        stopVisits(detouredTripId).get(0).getExtensions().getAny();
+    assertTrue(ext.isDetour());
+    verifyNoFullDiffFetch();
+  }
+
+  @Test
+  public void stopVisitSurvivesFailedDiffLookup() {
+    when(_tds.getTripModificationDiffStopChangesOnly(any(AgencyAndId.class), anyString()))
+        .thenThrow(new RuntimeException("lookup failed"));
+
+    List<MonitoredStopVisitStructure> visits = stopVisits(TRIP_ID);
+
+    assertEquals(1, visits.size());
+    assertNull(visits.get(0).getExtensions());
+  }
+
+  @Test
+  public void detourExtensionSerializesToXmlAndJson() throws Exception {
+    stubDiff(diff(null));
+    MonitoredStopVisitStructure visit = stopVisits(TRIP_ID).get(0);
+    visit.setMonitoredVehicleJourney(null);
+    StopMonitoringDeliveryStructure delivery = new StopMonitoringDeliveryStructure();
+    delivery.getMonitoredStopVisit().add(visit);
+    ServiceDelivery serviceDelivery = new ServiceDelivery();
+    serviceDelivery.getStopMonitoringDelivery().add(delivery);
+    Siri siri = new Siri();
+    siri.setServiceDelivery(serviceDelivery);
+
+    String xml = new SiriXmlSerializer().getXml(siri);
+    assertTrue(xml, xml.contains("<Extensions><IsDetour>true</IsDetour></Extensions>"));
+    String json = new SiriJsonSerializer().getJson(siri);
+    assertTrue(json, json.contains("\"Extensions\":{\"IsDetour\":true}"));
+  }
+
+  @Test
+  public void vehicleActivityWithDetourSerializesToXml() throws Exception {
+    stubDiff(diff(null));
+    VehicleActivityStructure activity = vehicleActivity();
+    activity.setMonitoredVehicleJourney(null);
+    VehicleMonitoringDeliveryStructure delivery = new VehicleMonitoringDeliveryStructure();
+    delivery.getVehicleActivity().add(activity);
+    ServiceDelivery serviceDelivery = new ServiceDelivery();
+    serviceDelivery.getVehicleMonitoringDelivery().add(delivery);
+    Siri siri = new Siri();
+    siri.setServiceDelivery(serviceDelivery);
+
+    String xml = new SiriXmlSerializer().getXml(siri);
+    assertTrue(xml, xml.contains("<Extensions><IsDetour>true</IsDetour></Extensions>"));
   }
 
   @Test
