@@ -20,7 +20,7 @@ import javax.xml.bind.annotation.XmlRootElement;
 
 /**
  * SIRI extension indicating whether a trip has been modified from its scheduled
- * path by a GTFS-RT trip modification. Placed in VehicleActivityStructure extensions.
+ * path by a GTFS-RT trip modification. Placed in the extensions of a vehicle activity or a monitored stop visit.
  */
 @XmlRootElement
 public class SiriTripDetourStatusExtension {
