@@ -299,6 +299,9 @@ public class RealtimeServiceImpl implements RealtimeService {
 
       stopVisit.setMonitoredVehicleJourney(monitoredVehicleJourney);
 
+      // the trip arriving at this stop, which can be later than the one the bus is on now
+      stopVisit.setExtensions(getTripDetourStatusExtensions(tripBeanForAd.getId(), adBean.getServiceDate()));
+
       output.add(stopVisit);
     }
 
@@ -525,6 +528,11 @@ public class RealtimeServiceImpl implements RealtimeService {
     }
 
     private void setTripDetourStatusExtension(VehicleActivityStructure activity, String tripId, long serviceDateEpochMs) {
+        activity.setExtensions(getTripDetourStatusExtensions(tripId, serviceDateEpochMs));
+    }
+
+    /** Extensions marking a trip with a trip modification as detoured, or null for any other trip. */
+    private ExtensionsStructure getTripDetourStatusExtensions(String tripId, long serviceDateEpochMs) {
         try {
             String serviceDate = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date(serviceDateEpochMs));
             // Only whether a diff exists is used here, so skip shipping shapes over Hessian
@@ -535,11 +543,12 @@ public class RealtimeServiceImpl implements RealtimeService {
                 tripDetourStatus.setDetour(true);
                 ExtensionsStructure extensions = new ExtensionsStructure();
                 extensions.setAny(tripDetourStatus);
-                activity.setExtensions(extensions);
+                return extensions;
             }
         } catch (Exception e) {
             // leave extensions unset on any lookup failure
         }
+        return null;
     }
 
 
