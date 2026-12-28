@@ -52,6 +52,7 @@ import org.onebusaway.nyc.presentation.service.realtime.PresentationService;
 import org.onebusaway.nyc.presentation.service.realtime.siri.SiriMonitoredVehicleJourneyBuilderService;
 import org.onebusaway.nyc.presentation.service.realtime.siri.SiriOnwardCallsBuilderService;
 import org.onebusaway.nyc.siri.support.SiriTripDetourStatusExtension;
+import org.onebusaway.nyc.siri.support.SiriXmlSerializer;
 import org.onebusaway.nyc.transit_data.services.NycTransitDataService;
 import org.onebusaway.transit_data.model.AgencyBean;
 import org.onebusaway.transit_data.model.RouteBean;
@@ -70,6 +71,9 @@ import org.onebusaway.transit_data.model.trips.TripForVehicleQueryBean;
 import org.onebusaway.transit_data.model.trips.TripStatusBean;
 
 import uk.org.siri.siri.VehicleActivityStructure;
+import uk.org.siri.siri.VehicleMonitoringDeliveryStructure;
+import uk.org.siri.siri.ServiceDelivery;
+import uk.org.siri.siri.Siri;
 
 /**
  * Pins how the SIRI builders use a trip's modification diff: the stop change
@@ -267,6 +271,22 @@ public class TripModificationSiriTest {
     assertTrue(ext.isDetour());
     verify(_tds, times(1)).getTripModificationDiffStopChangesOnly(any(AgencyAndId.class), anyString());
     verifyNoFullDiffFetch();
+  }
+
+  @Test
+  public void vehicleActivityWithDetourSerializesToXml() throws Exception {
+    stubDiff(diff(null));
+    VehicleActivityStructure activity = vehicleActivity();
+    activity.setMonitoredVehicleJourney(null);
+    VehicleMonitoringDeliveryStructure delivery = new VehicleMonitoringDeliveryStructure();
+    delivery.getVehicleActivity().add(activity);
+    ServiceDelivery serviceDelivery = new ServiceDelivery();
+    serviceDelivery.getVehicleMonitoringDelivery().add(delivery);
+    Siri siri = new Siri();
+    siri.setServiceDelivery(serviceDelivery);
+
+    String xml = new SiriXmlSerializer().getXml(siri);
+    assertTrue(xml, xml.contains("<Extensions><IsDetour>true</IsDetour></Extensions>"));
   }
 
   @Test
