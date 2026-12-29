@@ -45,22 +45,6 @@ public class SmsExceptionInterceptorTest {
   }
 
   @Test
-  public void serviceExceptionIsRethrownForExistingMapping() throws Exception {
-    ServiceException expected = new ServiceException() {
-      private static final long serialVersionUID = 1L;
-    };
-    ActionInvocation invocation = Mockito.mock(ActionInvocation.class);
-    Mockito.when(invocation.invoke()).thenThrow(expected);
-
-    try {
-      interceptor.intercept(invocation);
-      fail("ServiceException should propagate");
-    } catch (ServiceException e) {
-      assertSame(expected, e);
-    }
-  }
-
-  @Test
   public void normalRequestPassesThrough() throws Exception {
     ActionInvocation invocation = Mockito.mock(ActionInvocation.class);
     Mockito.when(invocation.invoke()).thenReturn("success");

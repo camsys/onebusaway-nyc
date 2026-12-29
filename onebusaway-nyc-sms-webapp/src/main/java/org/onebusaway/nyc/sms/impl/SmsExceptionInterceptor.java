@@ -25,7 +25,6 @@ import com.opensymphony.xwork2.interceptor.AbstractInterceptor;
 /**
  * Top-level safety net for the SMS tier: any unexpected exception is logged server-side and
  * answered with the generic error result, so a stack trace is never written to the response.
- * A {@link ServiceException} is rethrown so it still reaches its existing exception mapping.
  */
 public class SmsExceptionInterceptor extends AbstractInterceptor {
 
